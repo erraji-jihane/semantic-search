@@ -22,6 +22,12 @@ from tokenizer import PAD, build_vocab, split_questions, tokenize
 GLOVE_FILE = "glove.6B.300d.txt"
 DIM = 300
 INIT_SEED = 0  # fixed: the table is part of the shared pipeline, not a training run
+VOCAB_KEYS = ("lowercase", "min_freq")  # the only tokenizer settings that change the vocab
+
+
+def vocab_settings(tokenizer_cfg):
+    """the part of the tokenizer config that decides token -> id (max_len / truncate do not)."""
+    return {k: tokenizer_cfg[k] for k in VOCAB_KEYS}
 
 
 def load_glove(vocab):
@@ -50,12 +56,13 @@ def build_table(vocab, glove):
 
 
 def load_embeddings(tokenizer_cfg):
-    """cached (vocab, table); refuses a cache built with other tokenizer settings."""
+    """cached (vocab, table); refuses a cache built with other vocab settings."""
     with open(VOCAB_JSON, encoding="utf-8") as f:
         cached = json.load(f)
-    if cached["tokenizer"] != tokenizer_cfg:  # e.g. min_freq changed -> ids no longer match
+    wanted = vocab_settings(tokenizer_cfg)
+    if cached["tokenizer"] != wanted:  # e.g. min_freq changed -> ids no longer match
         raise RuntimeError(f"stale cache: built with {cached['tokenizer']}, config has "
-                           f"{tokenizer_cfg}; re-run python src/embeddings.py")
+                           f"{wanted}; re-run python src/embeddings.py")
     vocab, table = cached["vocab"], np.load(EMB_NPY)
     assert table.shape == (len(vocab), DIM), table.shape  # row i must be vocab id i
     return vocab, table
@@ -95,7 +102,7 @@ def main():
 
     VOCAB_JSON.parent.mkdir(parents=True, exist_ok=True)
     with open(VOCAB_JSON, "w", encoding="utf-8") as f:
-        json.dump({"tokenizer": cfg, "vocab": vocab}, f)  # cfg kept to spot a stale cache
+        json.dump({"tokenizer": vocab_settings(cfg), "vocab": vocab}, f)  # to spot a stale cache
     np.save(EMB_NPY, table)
     print(f"\nSaved {VOCAB_JSON} and {EMB_NPY} (table {table.shape[0]:,} x {table.shape[1]})")
 
