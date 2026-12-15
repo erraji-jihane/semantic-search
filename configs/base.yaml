@@ -14,6 +14,9 @@ data:
   subset_size: 100000    # dev subset; null = all ~500k questions (scaling runs)
   split_seed: 1234       # never changes: same train/val/test for everyone
 
+tokenizer:               # same text -> tokens step for every encoder
+  lowercase: true        # glove 6b is lowercase-only; false only with a cased glove
+
 train:                   # the training BUDGET, identical for every encoder
   epochs: 5              # starting values, tuned once and then frozen
   batch_size: 256
