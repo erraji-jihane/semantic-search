@@ -1,15 +1,20 @@
 """step 6: text -> tokens -> ids, shared by every encoder.
 
 piece 1: tokenize.
+piece 2: vocabulary from the train split only (val / test words may be <unk>).
 
 run from the repo root: python src/tokenizer.py
 """
 
 import re
+from collections import Counter
 
+import pandas as pd
 import yaml
 
-from paths import CONFIG
+from paths import CONFIG, SPLIT_TSV
+
+PAD, UNK = "<pad>", "<unk>"  # reserved ids 0 and 1
 
 # glove-style (stanford / ptb) split: clitics n't and 's are their own tokens
 #   "don't" -> do | n't     "what's" -> what | 's     "c++?" -> c | + | + | ?
@@ -24,9 +29,29 @@ def tokenize(text, lowercase=True):
     return TOKEN_RE.findall(text)
 
 
+def build_vocab(texts, lowercase=True, min_freq=2):
+    """token -> id from `texts`; ids sorted by frequency, 0 / 1 = <pad> / <unk>."""
+    counts = Counter(tok for text in texts for tok in tokenize(text, lowercase))
+    kept = [tok for tok, c in counts.items() if c >= min_freq]
+    kept.sort(key=lambda tok: (-counts[tok], tok))  # frequency desc, ties alphabetical: deterministic
+    vocab = {PAD: 0, UNK: 1}
+    for tok in kept:
+        vocab[tok] = len(vocab)
+    return vocab
+
+
+def split_questions(df, split):
+    """unique question texts of one split (each question counted once, not per pair)."""
+    part = df[df["split"] == split]
+    side1 = part[["qid1", "question1"]].set_axis(["qid", "question"], axis=1)
+    side2 = part[["qid2", "question2"]].set_axis(["qid", "question"], axis=1)
+    return pd.concat([side1, side2]).drop_duplicates("qid")["question"].tolist()
+
+
 def main():
     with open(CONFIG) as f:
-        lowercase = yaml.safe_load(f)["tokenizer"]["lowercase"]
+        cfg = yaml.safe_load(f)["tokenizer"]
+    lowercase = cfg["lowercase"]
 
     # hand check
     assert tokenize("How can I learn Python?") == ["how", "can", "i", "learn", "python", "?"]
@@ -38,6 +63,18 @@ def main():
                  "Is C++ harder than Java?",
                  "What does manipulation means?"]:
         print(f"{text!r:40} -> {' | '.join(tokenize(text, lowercase))}")
+
+    # vocabulary from train questions only
+    df = pd.read_csv(SPLIT_TSV, sep="\t", keep_default_na=False)
+    vocab = build_vocab(split_questions(df, "train"), lowercase, cfg["min_freq"])
+    print(f"\nvocab size (min_freq {cfg['min_freq']}, incl. <pad> <unk>): {len(vocab):,}")
+    print("most frequent:", " ".join(list(vocab)[2:12]))
+
+    # share of tokens with no id of their own, per split
+    for split in ["train", "val", "test"]:
+        toks = [tok for text in split_questions(df, split) for tok in tokenize(text, lowercase)]
+        n_unk = sum(tok not in vocab for tok in toks)
+        print(f"{split:<5} tokens: {len(toks):>9,}   <unk>: {n_unk:>7,} ({n_unk / len(toks):.2%})")
 
 
 if __name__ == "__main__":

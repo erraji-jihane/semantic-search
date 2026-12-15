@@ -16,6 +16,7 @@ data:
 
 tokenizer:               # same text -> tokens step for every encoder
   lowercase: true        # glove 6b is lowercase-only; false only with a cased glove
+  min_freq: 2            # a token needs >= 2 occurrences in train to get its own id
 
 train:                   # the training BUDGET, identical for every encoder
   epochs: 5              # starting values, tuned once and then frozen
