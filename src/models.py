@@ -7,6 +7,8 @@ rnn: h_t = tanh(W_x x_t + W_h h_(t-1) + b), same weights at every step
 run from the repo root: python src/models.py   (hand checks)
 """
 
+import math
+
 import torch
 import yaml
 from torch import nn
@@ -61,7 +63,9 @@ def main():
         rnn.bias_ih_l0.zero_()
         rnn.bias_hh_l0.zero_()
     out, _ = rnn(torch.tensor([[[1.0, 0.0], [0.0, 1.0]]]))  # "learn python"
-    assert torch.allclose(out[0], torch.tensor([[0.7616, 0.0], [0.3627, 0.7616]]), atol=1e-4), out
+    h1 = math.tanh(1.0)  # 0.7616; kept exact: rounding it to 0.76 first gives 0.3627, not 0.3634
+    want = torch.tensor([[h1, 0.0], [math.tanh(0.5 * h1), h1]])
+    assert torch.allclose(out[0], want, atol=1e-6), out
     out_rev, _ = rnn(torch.tensor([[[0.0, 1.0], [1.0, 0.0]]]))  # "python learn"
     print(f"rnn h_2: learn python {out[0, 1].tolist()}  vs  python learn {out_rev[0, 1].tolist()}")
     print("hand checks: OK\n")
