@@ -1,0 +1,39 @@
+# ------------------------------------------------------------------
+# BASE CONFIG — every experiment starts from this file.
+#
+# A "variant" = this file with ONE line changed.
+# Example: to try an LSTM instead of bag-of-words, change only
+#     encoder.name: bow   ->   encoder.name: lstm
+# ------------------------------------------------------------------
+
+seed: 0                  # training randomness; we run 0, 1, 2 and report mean ± std
+
+# ---------- FIXED for every variant (fair comparison) -------------
+data:
+  source: quora_question_pairs
+  subset_size: 100000    # dev subset; null = all ~500k questions (scaling runs)
+  split_seed: 1234       # never changes: same train/val/test for everyone
+
+train:                   # the training BUDGET, identical for every encoder
+  epochs: 5              # starting values, tuned once and then frozen
+  batch_size: 256
+  lr: 0.001
+  max_gpu_hours: 2       # hard cap from the project spec
+
+eval:
+  k: 10                  # we measure recall@10
+  latency_budget_ms: 50  # target: one query answered in under 50 ms
+
+# ---------- SWAPPABLE parts: change one line at a time ------------
+encoder:
+  name: bow              # bow | rnn | lstm | gru | transformer
+  dim: 256               # vector size for trained encoders (spec: d = 256)
+
+pooling:
+  name: mean             # last | mean | max
+
+distance:
+  name: cosine           # cosine | dot | euclidean
+
+index:
+  name: brute_force      # brute_force | lsh | faiss_ivf | hnsw
