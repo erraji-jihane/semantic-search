@@ -6,6 +6,8 @@ rnn:  h_t = tanh(W_x x_t + W_h h_(t-1) + b), same weights at every step
 lstm: gates f, i, o = sigmoid(...), candidate g = tanh(...), all of [h_(t-1), x_t];
       c_t = f * c_(t-1) + i * g   (cell state: additive path, gradient scaled only by f)
       h_t = o * tanh(c_t)
+gru:  gates r, z = sigmoid(...); candidate n = tanh(W_n x_t + r * (U_n h_(t-1)) + b_n)
+      h_t = (1 - z) * n + z * h_(t-1)   (pytorch convention: z = share of old memory kept)
 
 run from the repo root: python src/models.py   (hand checks)
 """
@@ -43,8 +45,10 @@ class SentenceEncoder(nn.Module):
             self.seq = nn.RNN(table.shape[1], dim, batch_first=True)
         elif name == "lstm":
             self.seq = nn.LSTM(table.shape[1], dim, batch_first=True)  # returns (states, (h_n, c_n))
+        elif name == "gru":
+            self.seq = nn.GRU(table.shape[1], dim, batch_first=True)
         else:
-            raise NotImplementedError(f"encoder {name!r} not built yet; available: ['rnn', 'lstm']")
+            raise NotImplementedError(f"encoder {name!r} not built yet; available: ['rnn', 'lstm', 'gru']")
         self.pooling = pooling
 
     def forward(self, ids, lengths):
@@ -88,6 +92,19 @@ def main():
     want = torch.tensor([[0.5 * math.tanh(c1)], [0.5 * math.tanh(c2)]])  # h = o * tanh(c), o = 0.5
     assert torch.allclose(out[0], want, atol=1e-6), out
     print(f"lstm: c_1 {c1:.4f}  h_1 {out[0, 0, 0]:.4f}   c_2 {c2:.4f}  h_2 {out[0, 1, 0]:.4f}")
+
+    # hand check 4: gru, 1-d; gate weights 0 -> r = z = 0.5; candidate n = tanh(x + r * h)
+    gru = nn.GRU(1, 1, batch_first=True)
+    with torch.no_grad():  # pytorch stacks the 3 parts in the order r, z, n
+        gru.weight_ih_l0.copy_(torch.tensor([[0.0], [0.0], [1.0]]))
+        gru.weight_hh_l0.copy_(torch.tensor([[0.0], [0.0], [1.0]]))
+        gru.bias_ih_l0.zero_()
+        gru.bias_hh_l0.zero_()
+    out, _ = gru(torch.tensor([[[1.0], [0.0]]]))  # x_1 = 1, x_2 = 0
+    h1 = 0.5 * math.tanh(1.0) + 0.5 * 0.0  # (1 - z) n_1 + z h_0 = 0.3808
+    h2 = 0.5 * math.tanh(0.0 + 0.5 * h1) + 0.5 * h1  # 0.5 * 0.1881 + 0.5 * 0.3808 = 0.2845
+    assert torch.allclose(out[0], torch.tensor([[h1], [h2]]), atol=1e-6), out
+    print(f"gru:  h_1 {out[0, 0, 0]:.4f}   h_2 {out[0, 1, 0]:.4f}")
     print("hand checks: OK\n")
 
     # the real models, untrained: shapes and trainable weights (glove frozen)
@@ -95,8 +112,8 @@ def main():
         cfg = yaml.safe_load(f)
     _, table = load_embeddings(cfg["tokenizer"])
     enc = cfg["encoder"]
-    one_part = 256 * 300 + 256 * 256 + 2 * 256  # 142,848: one rnn, or one lstm gate
-    for name, parts in [("rnn", 1), ("lstm", 4)]:
+    one_part = 256 * 300 + 256 * 256 + 2 * 256  # 142,848: one rnn, or one lstm / gru part
+    for name, parts in [("rnn", 1), ("lstm", 4), ("gru", 3)]:
         model = SentenceEncoder(table, name, enc["dim"], cfg["pooling"]["name"], enc["freeze_embeddings"])
         n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
         assert n_train == parts * one_part, (name, n_train)
