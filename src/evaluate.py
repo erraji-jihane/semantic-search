@@ -9,6 +9,7 @@ run from the repo root: python src/evaluate.py
 
 from collections import defaultdict
 
+import numpy as np
 import pandas as pd
 
 from paths import SPLIT_TSV
@@ -78,6 +79,18 @@ def main():
     print(f"example query {q}: {corpus[q]}")
     for r in sorted(relevant[q]):
         print(f"  correct answer {r}: {corpus[r]}")
+
+    # ruler check on the real exam: two fake engines with known scores
+    rng = np.random.default_rng(0)
+    picks = rng.choice(np.array(list(corpus)), size=(len(queries), 11))  # 11: room to drop self
+    random_results = {q: row.tolist() for q, row in zip(queries, picks)}
+    cheater_results = {q: sorted(relevant[q]) for q in queries}  # reads the answer key
+
+    r_random = recall_at_k(random_results, relevant)
+    r_cheater = recall_at_k(cheater_results, relevant)
+    assert r_cheater == 1.0, r_cheater
+    print(f"\nrandom  engine recall@10: {r_random:.4%}  (expected ~0%)")
+    print(f"cheater engine recall@10: {r_cheater:.4%}  (expected 100%), OK")
 
 
 if __name__ == "__main__":
