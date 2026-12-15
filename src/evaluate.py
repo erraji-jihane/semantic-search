@@ -39,7 +39,33 @@ def load_eval_set(split="test"):
     return corpus, queries, dict(relevant)
 
 
+def recall_at_k(results, relevant, k=10):
+    """mean recall@k over the queries in `relevant`.
+
+    results:  qid -> ranked list of retrieved qids, best first
+    relevant: qid -> set of correct qids
+    per query: |top k ∩ correct| / min(|correct|, k); the min() caps the
+    denominator so a perfect engine scores 1.0 even with > k duplicates.
+    the query itself is dropped from its results before cutting to k.
+    """
+    scores = []
+    for q, correct in relevant.items():
+        top = [r for r in results.get(q, []) if r != q][:k]  # missing query -> empty -> 0
+        scores.append(len(set(top) & correct) / min(len(correct), k))
+    return sum(scores) / len(scores)
+
+
 def main():
+    # hand check of recall_at_k, k = 2:
+    #   query 1: answers {2, 3}, results [1, 2, 9] -> drop self -> [2, 9] -> 1/2 = 0.5
+    #   query 4: answers {5},    results [8, 5]    -> 1/1 = 1.0
+    #   query 6: answers {7, 8, 9}, results [7, 8] -> 2/min(3, 2) = 1.0 (cap)
+    #   mean = (0.5 + 1.0 + 1.0) / 3 = 0.833
+    toy = recall_at_k({1: [1, 2, 9], 4: [8, 5], 6: [7, 8]},
+                      {1: {2, 3}, 4: {5}, 6: {7, 8, 9}}, k=2)
+    assert abs(toy - 2.5 / 3) < 1e-9, toy
+    print(f"hand check recall@2: {toy:.3f} (expected 0.833), OK\n")
+
     corpus, queries, relevant = load_eval_set("test")
     n_rel = pd.Series([len(relevant[q]) for q in queries])
 
