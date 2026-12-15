@@ -3,44 +3,73 @@
 config -> encoder -> corpus vectors -> index -> search every query -> recall@k,
 plus single-query latency (encode + search, what one user would wait).
 default split is val (for tuning); --split test only for final numbers.
+trained encoders are loaded from the checkpoint src/train.py saved.
 
-run from the repo root: python src/run_eval.py [--split test]
+run from the repo root: python src/run_eval.py [--encoder rnn] [--split test]
 """
 
 import argparse
 import time
 
 import numpy as np
+import torch
 import yaml
 
 from embeddings import load_embeddings
 from encoders import bow, encode_texts
 from evaluate import load_eval_set, recall_at_k
 from indexes import make_index
+from models import SentenceEncoder
 from paths import CONFIG
+from train import checkpoint_path
 
 N_LATENCY = 200  # single queries timed for the latency numbers
+ENC_BATCH = 1024  # questions per forward pass when encoding with a trained model
 
 
 def make_encoder(cfg):
-    """config -> function: list of texts -> [n, dim] vectors."""
-    name = cfg["encoder"]["name"]
-    if name != "bow":
-        raise NotImplementedError(f"encoder {name!r} not built yet; available: ['bow']")
-    vocab, table = load_embeddings(cfg["tokenizer"])
-    return lambda texts: bow(*encode_texts(texts, vocab, cfg["tokenizer"]), table)
+    """config -> function: list of texts -> [n, dim] float32 vectors."""
+    name, tok = cfg["encoder"]["name"], cfg["tokenizer"]
+    vocab, table = load_embeddings(tok)
+    if name == "bow":
+        return lambda texts: bow(*encode_texts(texts, vocab, tok), table)
+
+    path = checkpoint_path(cfg)
+    if not path.exists():
+        raise SystemExit(f"no trained model at {path}; run python src/train.py --encoder {name}")
+    ckpt = torch.load(path)
+    for key in ("encoder", "pooling", "tokenizer"):  # a model only fits the setup it was trained with
+        if ckpt["config"][key] != cfg[key]:
+            raise SystemExit(f"{path} was trained with {key}={ckpt['config'][key]}, config has {cfg[key]}")
+    enc = cfg["encoder"]
+    model = SentenceEncoder(table, name, enc["dim"], cfg["pooling"]["name"], enc["freeze_embeddings"])
+    model.load_state_dict(ckpt["state_dict"])
+    model.eval()
+
+    def encode(texts):
+        ids, lengths = encode_texts(texts, vocab, tok)
+        ids, lengths = torch.from_numpy(ids).long(), torch.from_numpy(lengths).long()
+        with torch.no_grad():
+            return np.concatenate([model(ids[s:s + ENC_BATCH], lengths[s:s + ENC_BATCH]).numpy()
+                                   for s in range(0, len(ids), ENC_BATCH)])
+    return encode
 
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
     parser.add_argument("--split", default="val", choices=["val", "test"])
-    split = parser.parse_args().split
+    args = parser.parse_args()
+    split = args.split
 
     with open(CONFIG) as f:
         cfg = yaml.safe_load(f)
+    if args.encoder:
+        cfg["encoder"]["name"] = args.encoder
     k = cfg["eval"]["k"]
     enc, dist, idx = cfg["encoder"]["name"], cfg["distance"]["name"], cfg["index"]["name"]
-    print(f"variant: encoder={enc} distance={dist} index={idx}   split={split}\n")
+    pooling = cfg["pooling"]["name"] if enc != "bow" else "n/a"
+    print(f"variant: encoder={enc} pooling={pooling} distance={dist} index={idx}   split={split}\n")
 
     encode = make_encoder(cfg)
     corpus, queries, relevant = load_eval_set(split)
