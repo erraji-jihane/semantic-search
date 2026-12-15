@@ -49,6 +49,18 @@ def build_table(vocab, glove):
     return table
 
 
+def load_embeddings(tokenizer_cfg):
+    """cached (vocab, table); refuses a cache built with other tokenizer settings."""
+    with open(VOCAB_JSON, encoding="utf-8") as f:
+        cached = json.load(f)
+    if cached["tokenizer"] != tokenizer_cfg:  # e.g. min_freq changed -> ids no longer match
+        raise RuntimeError(f"stale cache: built with {cached['tokenizer']}, config has "
+                           f"{tokenizer_cfg}; re-run python src/embeddings.py")
+    vocab, table = cached["vocab"], np.load(EMB_NPY)
+    assert table.shape == (len(vocab), DIM), table.shape  # row i must be vocab id i
+    return vocab, table
+
+
 def cosine(a, b):
     return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
 
