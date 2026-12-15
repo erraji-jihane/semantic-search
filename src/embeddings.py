@@ -9,6 +9,7 @@ run from the repo root: python src/embeddings.py
 """
 
 import json
+import sys
 import zipfile
 
 import numpy as np
@@ -53,6 +54,7 @@ def cosine(a, b):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # windows console: print any character, e.g. ₹
     with open(CONFIG) as f:
         cfg = yaml.safe_load(f)["tokenizer"]
     df = pd.read_csv(SPLIT_TSV, sep="\t", keep_default_na=False)
