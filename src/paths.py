@@ -2,5 +2,8 @@
 
 from pathlib import Path
 
+CONFIG = Path("configs/base.yaml")
+
 RAW_TSV = Path("data/raw/quora_duplicate_questions.tsv")  # step 1 output, never modified
 CLEAN_TSV = Path("data/processed/quora_pairs_clean.tsv")  # step 3 output, rebuildable
+SPLIT_TSV = Path("data/processed/pairs_split.tsv")  # step 4 output: clean pairs + split column
