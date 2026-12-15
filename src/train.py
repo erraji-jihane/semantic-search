@@ -28,7 +28,7 @@ import yaml
 
 from embeddings import load_embeddings
 from encoders import encode_texts
-from models import SentenceEncoder
+from models import build_model
 from paths import CHECKPOINTS, CONFIG, SPLIT_TSV
 
 
@@ -95,7 +95,7 @@ def train(cfg, max_batches=None):
     set_seed(cfg["seed"])
 
     vocab, table = load_embeddings(cfg["tokenizer"])
-    model = SentenceEncoder(table, enc["name"], enc["dim"], cfg["pooling"]["name"], enc["freeze_embeddings"])
+    model = build_model(cfg, table)
     trainable = [p for p in model.parameters() if p.requires_grad]  # frozen glove excluded
     optimizer = torch.optim.Adam(trainable, lr=tr["lr"])
     train_pairs = load_pairs("train", vocab, cfg["tokenizer"])

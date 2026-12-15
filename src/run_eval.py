@@ -19,7 +19,7 @@ from embeddings import load_embeddings
 from encoders import bow, encode_texts
 from evaluate import load_eval_set, recall_at_k
 from indexes import make_index
-from models import SentenceEncoder
+from models import build_model
 from paths import CONFIG
 from train import checkpoint_path
 
@@ -38,11 +38,11 @@ def make_encoder(cfg):
     if not path.exists():
         raise SystemExit(f"no trained model at {path}; run python src/train.py --encoder {name}")
     ckpt = torch.load(path)
-    for key in ("encoder", "pooling", "tokenizer"):  # a model only fits the setup it was trained with
-        if ckpt["config"][key] != cfg[key]:
-            raise SystemExit(f"{path} was trained with {key}={ckpt['config'][key]}, config has {cfg[key]}")
-    enc = cfg["encoder"]
-    model = SentenceEncoder(table, name, enc["dim"], cfg["pooling"]["name"], enc["freeze_embeddings"])
+    keys = ["encoder", "pooling", "tokenizer"] + (["transformer"] if name == "transformer" else [])
+    for key in keys:  # a model only fits the setup it was trained with
+        if ckpt["config"].get(key) != cfg[key]:
+            raise SystemExit(f"{path} was trained with {key}={ckpt['config'].get(key)}, config has {cfg[key]}")
+    model = build_model(cfg, table)
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
 

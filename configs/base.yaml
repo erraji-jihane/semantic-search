@@ -39,6 +39,12 @@ encoder:
   dim: 256               # vector size for trained encoders (spec: d = 256)
   freeze_embeddings: true  # glove rows stay fixed; false = fine-tune them too
 
+transformer:             # only used when encoder.name = transformer
+  layers: 2              # encoder blocks (attention + feed-forward each)
+  heads: 4               # 256 / 4 = 64 numbers per head
+  ff_dim: 512            # feed-forward hidden size, 256 -> 512 -> 256
+  dropout: 0.1
+
 pooling:
   name: mean             # last | mean | max
 

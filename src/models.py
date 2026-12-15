@@ -8,6 +8,9 @@ lstm: gates f, i, o = sigmoid(...), candidate g = tanh(...), all of [h_(t-1), x_
       h_t = o * tanh(c_t)
 gru:  gates r, z = sigmoid(...); candidate n = tanh(W_n x_t + r * (U_n h_(t-1)) + b_n)
       h_t = (1 - z) * n + z * h_(t-1)   (pytorch convention: z = share of old memory kept)
+transformer: linear 300 -> dim, + sinusoidal positions, then blocks of
+      x = norm(x + multihead_attention(x));  x = norm(x + feedforward(x))
+      attention = softmax(q k^T / sqrt(d_k)) v, padding keys masked to -inf
 
 run from the repo root: python src/models.py   (hand checks)
 """
@@ -37,25 +40,65 @@ def pool(states, lengths, name):
     raise ValueError(f"pooling must be one of {POOLINGS}, got {name!r}")
 
 
+def sinusoidal_positions(max_len, d):
+    """[max_len, d]: PE(pos, 2i) = sin(pos / 10000^(2i/d)), PE(pos, 2i+1) = cos(same)."""
+    pos = torch.arange(max_len, dtype=torch.float)[:, None]
+    angle = pos / 10000 ** (torch.arange(0, d, 2, dtype=torch.float) / d)
+    pe = torch.zeros(max_len, d)
+    pe[:, 0::2], pe[:, 1::2] = torch.sin(angle), torch.cos(angle)
+    return pe
+
+
+class TransformerSeq(nn.Module):
+    """projection + positions + encoder blocks; no causal mask (every token sees every token)."""
+
+    def __init__(self, in_dim, dim, max_len, layers, heads, ff_dim, dropout):
+        super().__init__()
+        self.proj = nn.Linear(in_dim, dim)  # 300 -> 256
+        self.register_buffer("pe", sinusoidal_positions(max_len, dim))  # buffer: saved, not trained
+        block = nn.TransformerEncoderLayer(dim, heads, ff_dim, dropout, batch_first=True)
+        self.blocks = nn.TransformerEncoder(block, layers, enable_nested_tensor=False)
+
+    def forward(self, x, pad):
+        """x [b, t, in_dim], pad [b, t] True at padding -> states [b, t, dim]."""
+        x = self.proj(x) + self.pe[: x.size(1)]
+        return self.blocks(x, src_key_padding_mask=pad)
+
+
 class SentenceEncoder(nn.Module):
-    def __init__(self, table, name, dim, pooling, freeze=True):
+    def __init__(self, table, name, dim, pooling, freeze=True, max_len=40, transformer=None):
         super().__init__()
         self.embed = nn.Embedding.from_pretrained(torch.as_tensor(table), freeze=freeze, padding_idx=0)
+        in_dim = table.shape[1]
         if name == "rnn":
-            self.seq = nn.RNN(table.shape[1], dim, batch_first=True)
+            self.seq = nn.RNN(in_dim, dim, batch_first=True)
         elif name == "lstm":
-            self.seq = nn.LSTM(table.shape[1], dim, batch_first=True)  # returns (states, (h_n, c_n))
+            self.seq = nn.LSTM(in_dim, dim, batch_first=True)  # returns (states, (h_n, c_n))
         elif name == "gru":
-            self.seq = nn.GRU(table.shape[1], dim, batch_first=True)
+            self.seq = nn.GRU(in_dim, dim, batch_first=True)
+        elif name == "transformer":
+            self.seq = TransformerSeq(in_dim, dim, max_len, **transformer)
         else:
-            raise NotImplementedError(f"encoder {name!r} not built yet; available: ['rnn', 'lstm', 'gru']")
-        self.pooling = pooling
+            raise NotImplementedError(f"unknown encoder {name!r}; available: rnn, lstm, gru, transformer")
+        self.name, self.pooling = name, pooling
 
     def forward(self, ids, lengths):
         """ids [b, t], lengths [b] -> sentence vectors [b, dim]."""
-        # unidirectional: states before position `length` never see the padding after it
-        states, _ = self.seq(self.embed(ids))  # [b, t, dim]
-        return pool(states, lengths, self.pooling)
+        x = self.embed(ids)
+        if self.name == "transformer":
+            pad = torch.arange(ids.size(1), device=ids.device)[None, :] >= lengths.clamp(min=1)[:, None]
+            states = self.seq(x, pad)  # padding masked inside attention
+        else:
+            # unidirectional: states before position `length` never see the padding after it
+            states, _ = self.seq(x)
+        return pool(states, lengths, self.pooling)  # [b, dim]
+
+
+def build_model(cfg, table):
+    """the one place a model is built from the config (train.py and run_eval.py both use it)."""
+    enc = cfg["encoder"]
+    return SentenceEncoder(table, enc["name"], enc["dim"], cfg["pooling"]["name"], enc["freeze_embeddings"],
+                           cfg["tokenizer"]["max_len"], cfg.get("transformer"))
 
 
 def main():
@@ -105,18 +148,45 @@ def main():
     h2 = 0.5 * math.tanh(0.0 + 0.5 * h1) + 0.5 * h1  # 0.5 * 0.1881 + 0.5 * 0.3808 = 0.2845
     assert torch.allclose(out[0], torch.tensor([[h1], [h2]]), atol=1e-6), out
     print(f"gru:  h_1 {out[0, 0, 0]:.4f}   h_2 {out[0, 1, 0]:.4f}")
+
+    # hand check 5: attention, W_Q = W_K = W_V = W_O = I, d_k = 2, x = [1,0] [0,1] [1,1]
+    attn = nn.MultiheadAttention(2, 1, bias=False, batch_first=True)
+    with torch.no_grad():
+        attn.in_proj_weight.copy_(torch.cat([torch.eye(2)] * 3))  # W_Q, W_K, W_V stacked
+        attn.out_proj.weight.copy_(torch.eye(2))
+    x = torch.tensor([[[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]])
+    out, w = attn(x, x, x)
+    e = math.exp(1 / math.sqrt(2))  # e^0.7071 = 2.0281
+    w1 = [e / (2 * e + 1), 1 / (2 * e + 1), e / (2 * e + 1)]  # row 1: [0.4011, 0.1978, 0.4011]
+    assert torch.allclose(w[0, 0], torch.tensor(w1), atol=1e-4), w
+    assert torch.allclose(out[0, 0], torch.tensor([w1[0] + w1[2], w1[1] + w1[2]]), atol=1e-4), out
+    assert torch.allclose(out[0, 2], torch.tensor([0.7518, 0.7518]), atol=1e-4), out
+    print(f"attention: weights row 1 {[round(v, 4) for v in w[0, 0].tolist()]}, "
+          f"out 'learn' {[round(v, 4) for v in out[0, 0].tolist()]}, out 'fast' {[round(v, 4) for v in out[0, 2].tolist()]}")
+
+    # hand check 6: padding mask, token 3 masked -> its weight is 0
+    _, w = attn(x, x, x, key_padding_mask=torch.tensor([[False, False, True]]))
+    assert torch.allclose(w[0, 0], torch.tensor([e / (e + 1), 1 / (e + 1), 0.0]), atol=1e-4), w  # [0.6698, 0.3302, 0]
+    print(f"padding mask: weights row 1 {[round(v, 4) for v in w[0, 0].tolist()]}")
+
+    # hand check 7: positions, pos 1 -> [sin(1), cos(1), ...]
+    pe = sinusoidal_positions(40, 256)
+    assert torch.allclose(pe[1, :2], torch.tensor([math.sin(1), math.cos(1)])), pe[1, :2]
+    print(f"positional encoding pos 1, dims 0-1: {[round(v, 4) for v in pe[1, :2].tolist()]}")
     print("hand checks: OK\n")
 
     # the real models, untrained: shapes and trainable weights (glove frozen)
     with open(CONFIG) as f:
         cfg = yaml.safe_load(f)
     _, table = load_embeddings(cfg["tokenizer"])
-    enc = cfg["encoder"]
     one_part = 256 * 300 + 256 * 256 + 2 * 256  # 142,848: one rnn, or one lstm / gru part
-    for name, parts in [("rnn", 1), ("lstm", 4), ("gru", 3)]:
-        model = SentenceEncoder(table, name, enc["dim"], cfg["pooling"]["name"], enc["freeze_embeddings"])
+    block = 4 * (256 * 256 + 256) + (256 * 512 + 512 + 512 * 256 + 256) + 2 * (256 + 256)  # 527,104
+    expected = {"rnn": one_part, "lstm": 4 * one_part, "gru": 3 * one_part,
+                "transformer": (300 * 256 + 256) + 2 * block}  # 1,131,264
+    for name, want in expected.items():
+        model = build_model({**cfg, "encoder": {**cfg["encoder"], "name": name}}, table)
         n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
-        assert n_train == parts * one_part, (name, n_train)
+        assert n_train == want, (name, n_train)
         vecs = model(torch.randint(2, len(table), (4, 40)), torch.tensor([5, 12, 40, 1]))
         print(f"{name} model: 4 questions -> {tuple(vecs.shape)}, trainable weights {n_train:,}")
 
