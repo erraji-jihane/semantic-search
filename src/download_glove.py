@@ -12,7 +12,8 @@ from urllib.request import Request, urlopen
 
 from paths import GLOVE_ZIP
 
-URL = "https://nlp.stanford.edu/data/glove.6B.zip"  # redirects to downloads.cs.stanford.edu
+# official stanfordnlp copy on hugging face; nlp.stanford.edu timed out (2026-12-15)
+URL = "https://huggingface.co/stanfordnlp/glove/resolve/main/glove.6B.zip"
 CHUNK = 1 << 20  # 1 MiB per read
 REPORT_EVERY = 100e6  # print progress every ~100 MB
 
