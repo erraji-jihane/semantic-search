@@ -22,6 +22,7 @@ tokenizer:               # same text -> tokens step for every encoder
 
 train:                   # the training BUDGET, identical for every encoder
   loss: in_batch         # in-batch negatives: the other answers in the batch are the wrong ones
+  temperature: 0.05      # cosine / t before the softmax; smaller = sharper
   epochs: 5              # starting values, tuned once and then frozen
   batch_size: 256
   lr: 0.001
