@@ -7,7 +7,8 @@ piece 3: the loss. cosine of every a vs every b, / temperature, softmax per
 row; cross-entropy wants pair i's partner (the diagonal) to win. symmetric:
 rows (a finds b) and columns (b finds a), averaged.
 piece 4: the loop. adam on shuffled batches, gradient clipping, val loss
-after every epoch, stop at the epoch count or the time budget.
+after every epoch, stop at the epoch count or the time budget. the weights
+of the epoch with the lowest val loss are saved (early stopping on val).
 
 run from the repo root:
     python src/train.py --encoder rnn                    full training, saves a checkpoint
@@ -108,6 +109,7 @@ def train(cfg, max_batches=None):
     print(f"val loss before training: {val_loss(model, val_pairs, tr['batch_size'], tr['temperature']):.4f}")
 
     start = time.perf_counter()
+    best = {"val": float("inf"), "epoch": 0, "state": None}
     for epoch in range(1, tr["epochs"] + 1):
         losses = []
         for step, batch in enumerate(batches(train_pairs, tr["batch_size"], generator), 1):
@@ -130,14 +132,19 @@ def train(cfg, max_batches=None):
         if max_batches:
             print("test run: stopping after one short epoch, nothing saved")
             return model
+        if vl < best["val"]:  # copy: the live weights keep changing in later epochs
+            best = {"val": vl, "epoch": epoch,
+                    "state": {name: t.clone() for name, t in model.state_dict().items()}}
         if elapsed > budget_s:
             print(f"time budget of {tr['max_gpu_hours']} h reached, stopping")
             break
 
     CHECKPOINTS.mkdir(exist_ok=True)
     path = checkpoint_path(cfg)
-    torch.save({"config": cfg, "state_dict": model.state_dict()}, path)
-    print(f"saved {path}")
+    torch.save({"config": cfg, "state_dict": best["state"], "epoch": best["epoch"],
+                "val_loss": best["val"]}, path)
+    print(f"saved {path} (best val loss {best['val']:.4f} at epoch {best['epoch']})")
+    model.load_state_dict(best["state"])
     return model
 
 
