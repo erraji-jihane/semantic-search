@@ -2,7 +2,10 @@
 
 ids -> glove embedding (frozen by default) -> sequence encoder -> pooling -> [batch, dim]
 
-rnn: h_t = tanh(W_x x_t + W_h h_(t-1) + b), same weights at every step
+rnn:  h_t = tanh(W_x x_t + W_h h_(t-1) + b), same weights at every step
+lstm: gates f, i, o = sigmoid(...), candidate g = tanh(...), all of [h_(t-1), x_t];
+      c_t = f * c_(t-1) + i * g   (cell state: additive path, gradient scaled only by f)
+      h_t = o * tanh(c_t)
 
 run from the repo root: python src/models.py   (hand checks)
 """
@@ -38,8 +41,10 @@ class SentenceEncoder(nn.Module):
         self.embed = nn.Embedding.from_pretrained(torch.as_tensor(table), freeze=freeze, padding_idx=0)
         if name == "rnn":
             self.seq = nn.RNN(table.shape[1], dim, batch_first=True)
+        elif name == "lstm":
+            self.seq = nn.LSTM(table.shape[1], dim, batch_first=True)  # returns (states, (h_n, c_n))
         else:
-            raise NotImplementedError(f"encoder {name!r} not built yet; available: ['rnn']")
+            raise NotImplementedError(f"encoder {name!r} not built yet; available: ['rnn', 'lstm']")
         self.pooling = pooling
 
     def forward(self, ids, lengths):
@@ -68,18 +73,35 @@ def main():
     assert torch.allclose(out[0], want, atol=1e-6), out
     out_rev, _ = rnn(torch.tensor([[[0.0, 1.0], [1.0, 0.0]]]))  # "python learn"
     print(f"rnn h_2: learn python {out[0, 1].tolist()}  vs  python learn {out_rev[0, 1].tolist()}")
+
+    # hand check 3: lstm, 1-d; recurrent weights 0; forget bias 2, input / candidate weight 1
+    lstm = nn.LSTM(1, 1, batch_first=True)
+    with torch.no_grad():  # pytorch stacks the 4 parts in the order i, f, g, o
+        lstm.weight_ih_l0.copy_(torch.tensor([[1.0], [0.0], [1.0], [0.0]]))
+        lstm.weight_hh_l0.zero_()
+        lstm.bias_ih_l0.copy_(torch.tensor([0.0, 2.0, 0.0, 0.0]))
+        lstm.bias_hh_l0.zero_()
+    out, _ = lstm(torch.tensor([[[1.0], [0.0]]]))  # x_1 = 1, x_2 = 0
+    sig = lambda z: 1 / (1 + math.exp(-z))
+    c1 = sig(2) * 0 + sig(1) * math.tanh(1)  # 0.8808 * 0 + 0.7311 * 0.7616 = 0.5568
+    c2 = sig(2) * c1 + sig(0) * math.tanh(0)  # 0.8808 * 0.5568 + 0 = 0.4904
+    want = torch.tensor([[0.5 * math.tanh(c1)], [0.5 * math.tanh(c2)]])  # h = o * tanh(c), o = 0.5
+    assert torch.allclose(out[0], want, atol=1e-6), out
+    print(f"lstm: c_1 {c1:.4f}  h_1 {out[0, 0, 0]:.4f}   c_2 {c2:.4f}  h_2 {out[0, 1, 0]:.4f}")
     print("hand checks: OK\n")
 
-    # the real model, untrained: shapes and trainable weights
+    # the real models, untrained: shapes and trainable weights (glove frozen)
     with open(CONFIG) as f:
         cfg = yaml.safe_load(f)
     _, table = load_embeddings(cfg["tokenizer"])
     enc = cfg["encoder"]
-    model = SentenceEncoder(table, "rnn", enc["dim"], cfg["pooling"]["name"], enc["freeze_embeddings"])
-    n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    assert n_train == 256 * 300 + 256 * 256 + 2 * 256, n_train  # 142,848 when frozen
-    vecs = model(torch.randint(2, len(table), (4, 40)), torch.tensor([5, 12, 40, 1]))
-    print(f"rnn model: 4 questions -> {tuple(vecs.shape)}, trainable weights {n_train:,}")
+    one_part = 256 * 300 + 256 * 256 + 2 * 256  # 142,848: one rnn, or one lstm gate
+    for name, parts in [("rnn", 1), ("lstm", 4)]:
+        model = SentenceEncoder(table, name, enc["dim"], cfg["pooling"]["name"], enc["freeze_embeddings"])
+        n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        assert n_train == parts * one_part, (name, n_train)
+        vecs = model(torch.randint(2, len(table), (4, 40)), torch.tensor([5, 12, 40, 1]))
+        print(f"{name} model: 4 questions -> {tuple(vecs.shape)}, trainable weights {n_train:,}")
 
 
 if __name__ == "__main__":
