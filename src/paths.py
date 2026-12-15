@@ -13,3 +13,5 @@ GLOVE_ZIP = Path("data/glove/glove.6B.zip")  # step 7 download, read in place (n
 # step 7 cache, rebuilt by src/embeddings.py; row i of the table = vocab id i
 VOCAB_JSON = Path("cache/vocab.json")
 EMB_NPY = Path("cache/embeddings.npy")
+
+CHECKPOINTS = Path("checkpoints")  # step 11 trained weights, one .pt per variant + seed

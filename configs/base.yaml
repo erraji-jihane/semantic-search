@@ -26,7 +26,8 @@ train:                   # the training BUDGET, identical for every encoder
   epochs: 5              # starting values, tuned once and then frozen
   batch_size: 256
   lr: 0.001
-  max_gpu_hours: 2       # hard cap from the project spec
+  grad_clip: 1.0         # max gradient norm per step; guards rnns against exploding gradients
+  max_gpu_hours: 2       # hard cap from the project spec (applied as wall time on cpu too)
 
 eval:
   k: 10                  # we measure recall@10

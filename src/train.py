@@ -6,12 +6,20 @@ answers come from the other pairs in the same batch, not from label-0 pairs.
 piece 3: the loss. cosine of every a vs every b, / temperature, softmax per
 row; cross-entropy wants pair i's partner (the diagonal) to win. symmetric:
 rows (a finds b) and columns (b finds a), averaged.
+piece 4: the loop. adam on shuffled batches, gradient clipping, val loss
+after every epoch, stop at the epoch count or the time budget.
 
-run from the repo root: python src/train.py
+run from the repo root:
+    python src/train.py --encoder rnn                    full training, saves a checkpoint
+    python src/train.py --encoder rnn --max-batches 20   quick test: speed check, saves nothing
 """
 
+import argparse
 import math
+import random
+import time
 
+import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
@@ -19,7 +27,8 @@ import yaml
 
 from embeddings import load_embeddings
 from encoders import encode_texts
-from paths import CONFIG, SPLIT_TSV
+from models import SentenceEncoder
+from paths import CHECKPOINTS, CONFIG, SPLIT_TSV
 
 
 def load_pairs(split, vocab, tok_cfg):
@@ -40,7 +49,104 @@ def in_batch_loss(vec_a, vec_b, temperature):
     return (F.cross_entropy(logits, target) + F.cross_entropy(logits.T, target)) / 2
 
 
+def set_seed(seed):
+    """same seed -> same initial weights and same batch order."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+
+def batches(pairs, batch_size, generator=None):
+    """yield batches of pairs; shuffled if a generator is given, else in fixed order.
+
+    the last partial batch is dropped, so every step has batch_size - 1 negatives.
+    """
+    n = len(pairs["ids_a"])
+    order = torch.randperm(n, generator=generator) if generator is not None else torch.arange(n)
+    for start in range(0, n - batch_size + 1, batch_size):
+        idx = order[start:start + batch_size]
+        yield {name: tensor[idx] for name, tensor in pairs.items()}
+
+
+def batch_loss(model, batch, temperature):
+    vec_a = model(batch["ids_a"], batch["len_a"])
+    vec_b = model(batch["ids_b"], batch["len_b"])
+    return in_batch_loss(vec_a, vec_b, temperature)
+
+
+def val_loss(model, pairs, batch_size, temperature):
+    """mean loss over val pairs in fixed order (same batches every epoch), no learning."""
+    model.eval()
+    with torch.no_grad():
+        losses = [batch_loss(model, b, temperature).item() for b in batches(pairs, batch_size)]
+    model.train()
+    return sum(losses) / len(losses)
+
+
+def checkpoint_path(cfg):
+    return CHECKPOINTS / f"{cfg['encoder']['name']}_{cfg['pooling']['name']}_seed{cfg['seed']}.pt"
+
+
+def train(cfg, max_batches=None):
+    tr, enc = cfg["train"], cfg["encoder"]
+    if tr["loss"] != "in_batch":
+        raise NotImplementedError(f"loss {tr['loss']!r} not built; available: ['in_batch']")
+    set_seed(cfg["seed"])
+
+    vocab, table = load_embeddings(cfg["tokenizer"])
+    model = SentenceEncoder(table, enc["name"], enc["dim"], cfg["pooling"]["name"], enc["freeze_embeddings"])
+    trainable = [p for p in model.parameters() if p.requires_grad]  # frozen glove excluded
+    optimizer = torch.optim.Adam(trainable, lr=tr["lr"])
+    train_pairs = load_pairs("train", vocab, cfg["tokenizer"])
+    val_pairs = load_pairs("val", vocab, cfg["tokenizer"])
+    generator = torch.Generator().manual_seed(cfg["seed"])
+    n_batches = len(train_pairs["ids_a"]) // tr["batch_size"]
+    budget_s = tr["max_gpu_hours"] * 3600
+
+    print(f"training {enc['name']} + {cfg['pooling']['name']} pooling, seed {cfg['seed']}: "
+          f"{sum(p.numel() for p in trainable):,} trainable weights, {n_batches} batches per epoch")
+    print(f"val loss before training: {val_loss(model, val_pairs, tr['batch_size'], tr['temperature']):.4f}")
+
+    start = time.perf_counter()
+    for epoch in range(1, tr["epochs"] + 1):
+        losses = []
+        for step, batch in enumerate(batches(train_pairs, tr["batch_size"], generator), 1):
+            loss = batch_loss(model, batch, tr["temperature"])
+            optimizer.zero_grad()
+            loss.backward()  # backprop: d loss / d every trainable weight
+            torch.nn.utils.clip_grad_norm_(trainable, tr["grad_clip"])
+            optimizer.step()
+            losses.append(loss.item())
+            if step % 50 == 0 or step == max_batches:
+                per_batch = (time.perf_counter() - start) / ((epoch - 1) * n_batches + step)
+                print(f"  epoch {epoch} batch {step}/{n_batches}: loss {loss.item():.4f}  "
+                      f"({per_batch:.2f} s/batch, ~{per_batch * n_batches / 60:.0f} min/epoch)")
+            if step == max_batches:
+                break
+        vl = val_loss(model, val_pairs, tr["batch_size"], tr["temperature"])
+        elapsed = time.perf_counter() - start
+        print(f"epoch {epoch}: train loss {sum(losses) / len(losses):.4f}  val loss {vl:.4f}  "
+              f"({elapsed / 60:.1f} min)")
+        if max_batches:
+            print("test run: stopping after one short epoch, nothing saved")
+            return model
+        if elapsed > budget_s:
+            print(f"time budget of {tr['max_gpu_hours']} h reached, stopping")
+            break
+
+    CHECKPOINTS.mkdir(exist_ok=True)
+    path = checkpoint_path(cfg)
+    torch.save({"config": cfg, "state_dict": model.state_dict()}, path)
+    print(f"saved {path}")
+    return model
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
+    parser.add_argument("--max-batches", type=int, help="quick test: train only this many batches")
+    args = parser.parse_args()
+
     # hand checks, t = 0.25 (cosines become 0 or 4), 3 orthogonal unit vectors
     eye = torch.eye(3)
     good = in_batch_loss(eye, eye, 0.25)  # each partner = itself: diagonal 4, rest 0
@@ -51,18 +157,11 @@ def main():
 
     with open(CONFIG) as f:
         cfg = yaml.safe_load(f)
-    vocab, _ = load_embeddings(cfg["tokenizer"])
-    id_to_tok = list(vocab)  # vocab ids are 0..n-1 in insertion order
-
-    for split in ["train", "val"]:
-        pairs = load_pairs(split, vocab, cfg["tokenizer"])
-        print(f"{split:<5} pairs: {len(pairs['ids_a']):,}   ids_a {tuple(pairs['ids_a'].shape)}")
-
-    # decode one pair back to tokens, to check ids and lengths line up
-    n = int(pairs["len_a"][0]), int(pairs["len_b"][0])
-    print("\nexample (val):")
-    print("  a:", " ".join(id_to_tok[i] for i in pairs["ids_a"][0][:n[0]]))
-    print("  b:", " ".join(id_to_tok[i] for i in pairs["ids_b"][0][:n[1]]))
+    if args.encoder:
+        cfg["encoder"]["name"] = args.encoder
+    if cfg["encoder"]["name"] == "bow":
+        raise SystemExit("bow has no weights to train; pass --encoder rnn (or set encoder.name)")
+    train(cfg, args.max_batches)
 
 
 if __name__ == "__main__":
