@@ -1,63 +1,51 @@
-"""Step 3: light cleaning of the Quora pairs.
+"""step 3: light cleaning, raw tsv -> data/processed/ (raw file untouched).
 
-Reads  data/raw/quora_duplicate_questions.tsv   (never changed)
-Writes data/processed/quora_pairs_clean.tsv
+only the two fixes decided in step 2: whitespace runs (incl. line breaks)
+become one space, and pairs with an empty question are dropped. no
+lowercasing or token filtering: that belongs to the swappable tokenizer.
 
-Only two fixes, both decided in Step 2:
-  1. line breaks inside a question become spaces
-  2. pairs with an empty question are removed
-No lowercasing, no removing words or punctuation, no cutting long
-questions: those are later, swappable choices (tokenizer / encoder).
-
-Run from the repo root:
-    python src/clean_data.py
+run from the repo root: python src/clean_data.py
 """
-
-from pathlib import Path
 
 import pandas as pd
 
-RAW = Path("data/raw/quora_duplicate_questions.tsv")
-OUT = Path("data/processed/quora_pairs_clean.tsv")
+from paths import CLEAN_TSV, RAW_TSV
+
+QUESTION_COLS = ["question1", "question2"]
 
 
 def tidy(text):
-    """Turn any run of spaces / tabs / line breaks into one space, trim the ends.
-
-    "  How do I\\nlearn?  "  ->  "How do I learn?"
-    """
+    """collapse any whitespace run (spaces, tabs, \\n) into one space and trim."""
     return " ".join(text.split())
 
 
 def main():
-    df = pd.read_csv(RAW, sep="\t", keep_default_na=False)
+    df = pd.read_csv(RAW_TSV, sep="\t", keep_default_na=False)
     n_before = len(df)
 
-    # --- Fix 1: line breaks -> spaces (in both question columns) ------
-    for col in ["question1", "question2"]:
+    for col in QUESTION_COLS:
         df[col] = df[col].map(tidy)
 
-    # --- Fix 2: remove pairs where either question is empty ----------
     empty = (df["question1"] == "") | (df["question2"] == "")
     print(f"Pairs removed (empty question): {empty.sum()}")
     print(df[empty].to_string(), "\n")
-    df = df[~empty]  # ~ means "not": keep the pairs that are NOT empty
+    df = df[~empty]
 
-    # --- Check that the fixes worked (stops with an error if not) ----
-    for col in ["question1", "question2"]:
+    # sanity checks: fail loudly if a fix did not apply
+    for col in QUESTION_COLS:
         assert (df[col] != "").all(), f"empty text left in {col}"
         assert not df[col].str.contains("\n").any(), f"line break left in {col}"
 
-    # --- Save, then read it back to check nothing was lost -----------
-    OUT.parent.mkdir(parents=True, exist_ok=True)  # create data/processed/
-    # lineterminator="\n": same bytes on Windows, Linux and Colab
-    df.to_csv(OUT, sep="\t", index=False, lineterminator="\n")
-    n_saved = len(pd.read_csv(OUT, sep="\t", keep_default_na=False))
+    CLEAN_TSV.parent.mkdir(parents=True, exist_ok=True)
+    # lineterminator="\n": byte-identical output on windows, linux and colab
+    df.to_csv(CLEAN_TSV, sep="\t", index=False, lineterminator="\n")
+    # round trip: re-read to catch quoting / write errors
+    n_saved = len(pd.read_csv(CLEAN_TSV, sep="\t", keep_default_na=False))
     assert n_saved == len(df), "saved file has a different number of pairs"
 
     print(f"Pairs before: {n_before:,}")
     print(f"Pairs after:  {len(df):,}")
-    print(f"Saved to {OUT} (read back: {n_saved:,} pairs, OK)")
+    print(f"Saved to {CLEAN_TSV} (read back: {n_saved:,} pairs, OK)")
 
 
 if __name__ == "__main__":
