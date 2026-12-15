@@ -9,3 +9,7 @@ CLEAN_TSV = Path("data/processed/quora_pairs_clean.tsv")  # step 3 output, rebui
 SPLIT_TSV = Path("data/processed/pairs_split.tsv")  # step 4 output: clean pairs + split column
 
 GLOVE_ZIP = Path("data/glove/glove.6B.zip")  # step 7 download, read in place (never unpacked)
+
+# step 7 cache, rebuilt by src/embeddings.py; row i of the table = vocab id i
+VOCAB_JSON = Path("cache/vocab.json")
+EMB_NPY = Path("cache/embeddings.npy")
