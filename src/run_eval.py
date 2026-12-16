@@ -25,7 +25,7 @@ from evaluate import load_eval_set, recall_at_k
 from indexes import INDEXES, make_index
 from models import POOLINGS, build_model
 from paths import CONFIG, RESULTS, VECTORS
-from train import checkpoint_path
+from train import DEVICE, checkpoint_path
 
 N_LATENCY = 200  # single queries timed for the latency numbers
 ENC_BATCH = 1024  # questions per forward pass when encoding with a trained model
@@ -41,12 +41,12 @@ def make_encoder(cfg):
     path = checkpoint_path(cfg)
     if not path.exists():
         raise SystemExit(f"no trained model at {path}; run python src/train.py --encoder {name}")
-    ckpt = torch.load(path)
+    ckpt = torch.load(path, map_location="cpu")
     keys = ["encoder", "pooling", "tokenizer"] + (["transformer"] if name == "transformer" else [])
     for key in keys:  # a model only fits the setup it was trained with
         if ckpt["config"].get(key) != cfg[key]:
             raise SystemExit(f"{path} was trained with {key}={ckpt['config'].get(key)}, config has {cfg[key]}")
-    model = build_model(cfg, table)
+    model = build_model(cfg, table).to(DEVICE)
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
 
@@ -54,7 +54,8 @@ def make_encoder(cfg):
         ids, lengths = encode_texts(texts, vocab, tok)
         ids, lengths = torch.from_numpy(ids).long(), torch.from_numpy(lengths).long()
         with torch.no_grad():
-            return np.concatenate([model(ids[s:s + ENC_BATCH], lengths[s:s + ENC_BATCH]).numpy()
+            return np.concatenate([model(ids[s:s + ENC_BATCH].to(DEVICE),
+                                         lengths[s:s + ENC_BATCH].to(DEVICE)).cpu().numpy()
                                    for s in range(0, len(ids), ENC_BATCH)])
     return encode
 
@@ -146,7 +147,7 @@ def main():
     # one json line per run, for the results table
     RESULTS.parent.mkdir(exist_ok=True)
     row = {"encoder": enc, "pooling": pooling, "distance": dist, "index": idx,
-           "index_params": cfg["index"].get(idx, {}), "seed": cfg["seed"], "split": split,
+           "index_params": cfg["index"].get(idx, {}), "seed": cfg["seed"], "split": split, "device": str(DEVICE),
            "recall": round(recall, 4), "p50_ms": round(p50, 1), "p95_ms": round(p95, 1),
            "scanned": round(scanned), "encode_s": round(t0 - te, 1), "build_s": round(t1 - t0, 1), "search_s": round(t2 - t1, 1),
            "time": time.strftime("%Y-%m-%d %H:%M")}

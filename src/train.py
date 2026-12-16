@@ -32,6 +32,8 @@ from encoders import encode_texts
 from models import POOLINGS, build_model
 from paths import CHECKPOINTS, CONFIG, SPLIT_TSV
 
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")  # gpu if there is one
+
 
 def load_pairs(split, vocab, tok_cfg):
     """duplicate pairs of `split` -> dict of int64 tensors ids_a, len_a, ids_b, len_b."""
@@ -71,6 +73,7 @@ def batches(pairs, batch_size, generator=None):
 
 
 def batch_loss(model, batch, temperature):
+    batch = {name: t.to(DEVICE) for name, t in batch.items()}  # no-op on cpu
     vec_a = model(batch["ids_a"], batch["len_a"])
     vec_b = model(batch["ids_b"], batch["len_b"])
     return in_batch_loss(vec_a, vec_b, temperature)
@@ -96,7 +99,7 @@ def train(cfg, max_batches=None):
     set_seed(cfg["seed"])
 
     vocab, table = load_embeddings(cfg["tokenizer"])
-    model = build_model(cfg, table)
+    model = build_model(cfg, table).to(DEVICE)
     trainable = [p for p in model.parameters() if p.requires_grad]  # frozen glove excluded
     optimizer = torch.optim.Adam(trainable, lr=tr["lr"])
     train_pairs = load_pairs("train", vocab, cfg["tokenizer"])
@@ -106,7 +109,7 @@ def train(cfg, max_batches=None):
     budget_s = tr["max_gpu_hours"] * 3600
 
     print(f"training {enc['name']} + {cfg['pooling']['name']} pooling, seed {cfg['seed']}: "
-          f"{sum(p.numel() for p in trainable):,} trainable weights, {n_batches} batches per epoch")
+          f"{sum(p.numel() for p in trainable):,} trainable weights, {n_batches} batches per epoch, on {DEVICE}")
     print(f"val loss before training: {val_loss(model, val_pairs, tr['batch_size'], tr['temperature']):.4f}")
 
     start = time.perf_counter()
@@ -135,7 +138,7 @@ def train(cfg, max_batches=None):
             return model
         if vl < best["val"]:  # copy: the live weights keep changing in later epochs
             best = {"val": vl, "epoch": epoch,
-                    "state": {name: t.clone() for name, t in model.state_dict().items()}}
+                    "state": {name: t.detach().cpu().clone() for name, t in model.state_dict().items()}}
         if elapsed > budget_s:
             print(f"time budget of {tr['max_gpu_hours']} h reached, stopping")
             break
