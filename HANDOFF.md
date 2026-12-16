@@ -70,14 +70,24 @@ Read this first when continuing on another machine or in a new Claude session.
    `data/processed/pairs_split.tsv`, `cache/vocab.json`, `cache/embeddings.npy` and
    `checkpoints/*.pt`. Check: `ls checkpoints` shows 6 `.pt` files.
 5. Quick test: `python src/train.py --encoder lstm --max-batches 20` must say `on cuda`.
-6. Start a fresh results file, so all final latencies come from one machine, then run
-   everything:
-   ```
-   mv results/runs.jsonl results/runs_laptop.jsonl
-   bash scripts/run_all.sh 09:45
-   ```
-   Seed 0 is not retrained (its checkpoints exist); every evaluation is re-run on this PC.
+6. **Take over from the laptop.** The laptop keeps training and pushes as it goes: results
+   to `results/runs.jsonl` (in git), and every newly trained model as a separate `.pt` file
+   in the same release. So, right before starting:
+   - tell the laptop session to **stop** (or close it), so the two machines don't both push;
+   - get its latest state:
+     ```
+     git pull
+     gh release download handoff-2026-12-16 -p "*.pt" -D checkpoints --skip-existing
+     ```
+   - run everything:
+     ```
+     bash scripts/run_all.sh 09:45
+     ```
+   `run_all.sh` skips every model that already has a checkpoint and trains only the
+   missing seeds. It re-runs every evaluation, so all final latencies come from the GPU PC.
+   `summarize.py` keeps the latest row of each variant, so the GPU rows replace the laptop
+   rows, and the laptop rows remain as a fallback if a GPU run fails.
 7. When it finishes: check `results/RESULTS.md`, fill section 5.2 of the report, update the
    abstract if a conclusion changed, then commit and push.
 
-The laptop keeps running its own `run_all.sh` as a backup until the GPU PC's results are in.
+Until the takeover, the laptop keeps running its own `run_all.sh` and pushing its progress.
