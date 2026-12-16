@@ -43,7 +43,7 @@ transformer:             # only used when encoder.name = transformer
   layers: 2              # encoder blocks (attention + feed-forward each)
   heads: 4               # 256 / 4 = 64 numbers per head
   ff_dim: 512            # feed-forward hidden size, 256 -> 512 -> 256
-  dropout: 0.1
+  dropout: 0.0           # off: same as rnn/lstm/gru, and cpu dropout is slow
 
 pooling:
   name: mean             # last | mean | max
