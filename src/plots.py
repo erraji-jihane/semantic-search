@@ -23,7 +23,7 @@ OUT = RESULTS.parent / "plots"
 
 # fixed categorical order (validated default palette, light mode); colour follows the encoder
 COLORS = {"bow": "#257de0", "rnn": "#f47230", "lstm": "#00b894", "gru": "#f2a600",
-          "transformer": "#ee7fac", "last": "#257de0", "mean": "#00b894", "max": "#6a4ce2"}
+          "transformer": "#ee7fac", "last": "#ec4647", "mean": "#00b894", "max": "#6a4ce2"}
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
 ENCODERS = ["bow", "rnn", "lstm", "gru", "transformer"]
 BUCKETS = [(1, 5), (6, 8), (9, 11), (12, 15), (16, 20), (21, 40)]

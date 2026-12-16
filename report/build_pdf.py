@@ -27,6 +27,7 @@ td:not(:first-child), th:not(:first-child) { text-align: right; }
 img { display: block; margin: 4px auto; }
 .fig { width: 100%; }
 .half { width: 49%; display: inline-block; vertical-align: top; }
+.right { float: right; width: 44%; margin: 2px 0 4px 10px; }
 .cap { font-size: 8.2pt; color: #555; margin: 0 0 6px 0; }
 code { font-size: 8.4pt; }
 pre { font-size: 7.8pt; background: #f5f5f5; padding: 4px 6px; margin: 3px 0; white-space: pre-wrap; }
