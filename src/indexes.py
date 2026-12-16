@@ -10,6 +10,9 @@ only bucket mates of the query are scored. own numpy code.
 faiss_ivf: inverted file; k-means cells, a query scores only its nprobe
 nearest cells. faiss library (IndexIVFFlat).
 
+hnsw: graph of near neighbours in layers; greedy walk from the top layer
+down. faiss library (IndexHNSWFlat).
+
 run from the repo root: python src/indexes.py   (hand check)
 """
 
@@ -142,7 +145,33 @@ class FaissIVF(_Faiss):
         return self.to_qids(ids)
 
 
-INDEXES = {"brute_force": BruteForce, "lsh": LSH, "faiss_ivf": FaissIVF}  # hnsw comes next
+class FaissHNSW(_Faiss):
+    """hierarchical navigable small world graph: every row is linked to ~m close rows;
+    search walks the graph greedily from the top (sparse) layer down, keeping the
+    ef_search best rows seen so far."""
+
+    def __init__(self, distance, m=32, ef_construction=100, ef_search=64):
+        super().__init__(distance)
+        self.m, self.ef_construction, self.ef_search = m, ef_construction, ef_search
+
+    def build(self, vectors, qids):
+        x = self.prep(vectors)
+        self.qids = np.asarray(qids)
+        self.index = self.faiss.IndexHNSWFlat(x.shape[1], self.m, self.metric)
+        self.index.hnsw.efConstruction = self.ef_construction  # candidates kept while linking a new row
+        self.index.add(x)  # no training: rows are inserted one by one into the graph
+        self.index.hnsw.efSearch = self.ef_search
+
+    def search(self, queries, k):
+        stats = self.faiss.cvar.hnsw_stats
+        stats.reset()
+        self.index.hnsw.efSearch = max(self.ef_search, k)  # the result list must hold k rows
+        _, ids = self.index.search(self.prep(queries), k)
+        self.scanned = stats.ndis / max(len(queries), 1)
+        return self.to_qids(ids)
+
+
+INDEXES = {"brute_force": BruteForce, "lsh": LSH, "faiss_ivf": FaissIVF, "hnsw": FaissHNSW}
 
 
 def make_index(name, distance, params=None):
@@ -183,7 +212,15 @@ def main():
     top = ivf.search(np.array([[5.0, 4.0]]), k=3)
     assert top.tolist() == [[31, 30, -1]], top
     print(f"ivf top-3 for [5, 4]: {top.tolist()} (only the nearest cell is searched)")
-    print("hand check ivf: OK\n")
+    print("hand check ivf: OK")
+
+    # hand check hnsw: on 4 rows the graph links everything, so it must equal brute force
+    hnsw = make_index("hnsw", "cosine", {"m": 4})
+    hnsw.build(np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [-1.0, 0.0]]), [10, 11, 12, 13])
+    top = hnsw.search(np.array([[1.0, 0.0], [0.0, 2.0]]), k=2)
+    assert top.tolist() == [[10, 12], [11, 12]], top
+    print(f"hnsw top-2 for [1, 0] and [0, 2]: {top.tolist()} (same as brute force)")
+    print("hand check hnsw: OK\n")
 
     # sanity: approximate vs exact on random clustered data -> share of the true top-10 found
     rng = np.random.default_rng(0)
@@ -195,7 +232,8 @@ def main():
     truth = exact.search(q, 10)
     for name, params in [("lsh", {"bits": 8, "tables": 4}), ("lsh", {"bits": 12, "tables": 8}),
                          ("lsh", {"bits": 16, "tables": 8}),
-                         ("faiss_ivf", {"nlist": 128, "nprobe": 1}), ("faiss_ivf", {"nlist": 128, "nprobe": 8})]:
+                         ("faiss_ivf", {"nlist": 128, "nprobe": 1}), ("faiss_ivf", {"nlist": 128, "nprobe": 8}),
+                         ("hnsw", {"m": 8, "ef_search": 10}), ("hnsw", {"m": 32, "ef_search": 64})]:
         index = make_index(name, "cosine", params)
         index.build(x, np.arange(len(x)))
         got = index.search(q, 10)
