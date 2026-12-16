@@ -99,3 +99,43 @@ Read this first when continuing on another machine or in a new Claude session.
    abstract if a conclusion changed, then commit and push.
 
 Until the takeover, the laptop keeps running its own `run_all.sh` and pushing its progress.
+
+---
+
+## Update (2026-12-16, ~10:30): what the GPU PC still has to do
+
+The brief (`Project 1 Semantic search engine.pdf`) needs 7 measured questions, a
+recall-vs-latency plot, a live demo, one config file per variant and a report of at most 4
+pages. The laptop did these:
+
+- `configs/variants/*.yaml` (one file per variant) + `--config` in `train.py` / `run_eval.py`;
+  `configs/base.yaml` is now the lstm reference.
+- `src/stress.py`; `shuffle` and `distances` are done: `results/stress/shuffle.json`,
+  `per_query.npz`, `distances.json`. These cover Q1, Q2, Q3 and Q4.
+- `src/plots.py`: `results/plots/shuffle.png` and `length_buckets.png` are drawn.
+- `src/demo.py` (live demo). It is written but not run yet.
+- `report/REPORT.md`, rewritten as the 4-page version. Setup, Table 1, Table 2 and sections
+  3–4 are written. `report/build_pdf.py` turns it into a PDF (needs `pip install markdown`
+  and Edge).
+
+**Still to do on the GPU PC, in this order:**
+
+1. `git pull`, then:
+   `python src/stress.py swap scaling curves` (Q5, Q6, Q7 + the required plot), then
+   `python src/plots.py`. It encodes the seed-0 models itself if `cache/vectors/` is empty.
+   Commit `results/stress/` and `results/plots/`.
+2. In `report/REPORT.md`, replace the 3 placeholders:
+   - `⟨FIG1 TEXT⟩`: from `curves.json` and Figure 1. Does the best encoder still win once
+     the index is approximate? Compare each encoder's curve at the same latency, and how
+     much of its brute-force recall each index keeps.
+   - `⟨SWAP TEXT⟩`: from `swap.json`. Transformer index queried with GRU vectors: recall
+     ≈ 0, because each encoder has its own coordinate system, and the same size does not
+     mean the same space (`cos_same_question_raw` ≈ 0). An orthogonal rotation fitted on
+     train questions (Procrustes) recovers most of it. The 500-query smoke test gave GRU
+     0.00, rotated 0.62, Transformer itself 0.69.
+   - `⟨SCALE TEXT⟩`: from `scaling.json` and Figure 4. Cost of each 10× more data for
+     brute force (latency, memory) vs HNSW (build time, memory, latency, recall vs exact).
+3. Test the demo: `python src/demo.py "How can I learn Python fast?" --encoders lstm bow`.
+4. `python report/build_pdf.py`, then check that `report/REPORT.pdf` has at most 4 pages
+   (open it). If it is longer, shorten the text, not the tables or figures.
+5. Commit and push. The laptop has stopped and does not push any more.
