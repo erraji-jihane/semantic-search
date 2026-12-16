@@ -9,8 +9,9 @@ swappable parts (encoder → pooling → distance → index); we changed one par
 kept the data, the split and the training budget fixed. **The encoder sets the quality**
 (recall@10 from 0.676 for averaged GloVe vectors to 0.858 for the LSTM), **the distance can
 destroy it** (dot product: 0.259), and **the index sets the speed**: HNSW answers in 2.3 ms
-instead of 37 ms while losing 0.004 recall. The best configuration (LSTM + max or mean
-pooling + cosine + HNSW) answers in 2.3 ms median and 5.0 ms p95 over 538k questions.
+instead of 37 ms while losing 0.004 recall. Recommended engine: **LSTM + max pooling +
+cosine + HNSW**, recall@10 0.856 in 2.7 ms median (8.3 ms p95) over 538k questions; LSTM +
+mean pooling + HNSW is tied (0.854, 2.3 ms) and steadier across seeds.
 
 ## 1. Setup: what is fixed for every variant
 
@@ -56,6 +57,7 @@ latency. The reference is LSTM + mean + cosine + brute force; each block changes
 | | **HNSW** (1,988 scored) | **0.8538 ± 0.0012** | **2.3** | **5.0** |
 | | FAISS IVF (17,274 scored) | 0.8405 ± 0.0004 | 4.3 | 7.5 |
 | | LSH, NumPy (3,085 scored) | 0.7093 ± 0.0025 | 5.6 | 8.3 |
+| best pair | **LSTM + max pooling + HNSW** | **0.8556 ± 0.0032** | **2.7** | 8.3 |
 
 The seed spread is small (≤ 0.003 for every cosine variant), so gaps larger than about 0.01
 are real. LSTM and GRU are tied (gap 0.0008); both beat the RNN (−0.016) and the Transformer
@@ -64,7 +66,7 @@ are real. LSTM and GRU are tied (gap 0.0008); both beat the RNN (−0.016) and t
 <img src="../results/plots/recall_vs_latency.png" class="fig">
 <p class="cap"><b>Figure 1.</b> Recall@10 vs latency, one curve per encoder × index; each point is one
 index setting (HNSW ef_search, IVF nprobe, LSH bits × tables), ★ = exact brute force. Seed-0 models,
-all 15,287 test queries, measured on the laptop CPU (so absolute ms differ from Table 1).</p>
+all 15,287 test queries, same machine as Table 1.</p>
 
 ⟨FIG1 TEXT⟩
 
@@ -109,9 +111,26 @@ on long questions (0.840): it keeps the strongest signal of each feature whereve
 **Table 2.** Share of test queries whose top-10 **set** is identical between two distances,
 on the raw encoder outputs and after scaling every vector to length 1 (seed 0).
 
-⟨TABLE2⟩
+| vectors | recall@10: cosine / dot / euclidean | cosine = dot | cosine = euclidean | dot = euclidean |
+|---|---|---|---|---|
+| LSTM, raw | 0.858 / 0.279 / 0.803 | 0% | 5.0% | 0% |
+| LSTM, unit length | 0.858 / 0.858 / 0.858 | 99.9% | 99.6% | 99.6% |
+| bow, raw | 0.676 / 0.017 / 0.682 | 0% | 14.1% | 0% |
+| bow, unit length | 0.676 / 0.676 / 0.676 | 99.2% | 99.4% | 99.0% |
 
-⟨DIST TEXT⟩
+**When are the top-10 lists identical? When every vector has the same length.**
+‖q − x‖² = ‖q‖² + ‖x‖² − 2 q·x, and cos(q, x) = q·x / (‖q‖‖x‖). If ‖x‖ = 1 for every corpus
+vector, then −‖q − x‖², q·x and cos(q, x) differ only by terms that are the same for all x
+(‖q‖² and ‖q‖), so the three rankings are the same. On unit vectors the recalls match to four
+decimals; the 0.1–1% of lists that differ are float32 ties between (near-)identical corpus
+vectors, more often for bow, where questions with the same words get exactly the same
+average. On raw vectors the lists are almost never the same. Dot product rewards length: the
+siamese loss only trained the **direction** of the vectors (it normalizes them), so their
+length is an untrained by-product that differs from seed to seed (dot: 0.259 ± 0.020), and for
+bow the longest averages, one-word questions like "i" or "My", become **hubs** that top every
+list (recall 0.017). Euclidean penalizes length differences instead of rewarding them, so it
+hurts less (−0.055). Rule: **search with the similarity the loss was trained with**, or
+normalize first; then the distance choice no longer matters.
 
 ⟨SWAP TEXT⟩
 
@@ -119,7 +138,7 @@ on the raw encoder outputs and after scaling every vector to length 1 (seed 0).
 
 <img src="../results/plots/scaling.png" class="fig">
 <p class="cap"><b>Figure 4.</b> Brute force vs HNSW as the corpus grows from 10k to 538k questions
-(LSTM vectors, laptop CPU, search only, log–log).</p>
+(LSTM vectors, search only, log–log).</p>
 
 ⟨SCALE TEXT⟩
 

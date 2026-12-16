@@ -1,0 +1,70 @@
+{
+ "bow_raw": {
+  "cosine": 0.6763,
+  "dot": 0.0169,
+  "euclidean": 0.6817,
+  "cosine=dot": {
+   "same_set": 0.0,
+   "same_order": 0.0
+  },
+  "cosine=euclidean": {
+   "same_set": 0.1408,
+   "same_order": 0.0172
+  },
+  "dot=euclidean": {
+   "same_set": 0.0,
+   "same_order": 0.0
+  }
+ },
+ "bow_unit": {
+  "cosine": 0.6762,
+  "dot": 0.6762,
+  "euclidean": 0.6762,
+  "cosine=dot": {
+   "same_set": 0.9922,
+   "same_order": 0.9657
+  },
+  "cosine=euclidean": {
+   "same_set": 0.9935,
+   "same_order": 0.9753
+  },
+  "dot=euclidean": {
+   "same_set": 0.9898,
+   "same_order": 0.9579
+  }
+ },
+ "lstm_raw": {
+  "cosine": 0.8577,
+  "dot": 0.2794,
+  "euclidean": 0.8032,
+  "cosine=dot": {
+   "same_set": 0.0,
+   "same_order": 0.0
+  },
+  "cosine=euclidean": {
+   "same_set": 0.0495,
+   "same_order": 0.0036
+  },
+  "dot=euclidean": {
+   "same_set": 0.0,
+   "same_order": 0.0
+  }
+ },
+ "lstm_unit": {
+  "cosine": 0.8577,
+  "dot": 0.8577,
+  "euclidean": 0.8577,
+  "cosine=dot": {
+   "same_set": 0.9994,
+   "same_order": 0.9978
+  },
+  "cosine=euclidean": {
+   "same_set": 0.9959,
+   "same_order": 0.9814
+  },
+  "dot=euclidean": {
+   "same_set": 0.9957,
+   "same_order": 0.9804
+  }
+ }
+}
