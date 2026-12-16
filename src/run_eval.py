@@ -19,7 +19,7 @@ from distances import NAMES
 from embeddings import load_embeddings
 from encoders import bow, encode_texts
 from evaluate import load_eval_set, recall_at_k
-from indexes import make_index
+from indexes import INDEXES, make_index
 from models import POOLINGS, build_model
 from paths import CONFIG
 from train import checkpoint_path
@@ -61,6 +61,8 @@ def main():
     parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
     parser.add_argument("--pooling", choices=POOLINGS, help="override pooling.name from the config")
     parser.add_argument("--distance", choices=NAMES, help="override distance.name from the config")
+    parser.add_argument("--index", choices=list(INDEXES), help="override index.name from the config")
+    parser.add_argument("--seed", type=int, help="override seed: which trained checkpoint to load")
     parser.add_argument("--split", default="val", choices=["val", "test"])
     args = parser.parse_args()
     split = args.split
@@ -73,10 +75,14 @@ def main():
         cfg["pooling"]["name"] = args.pooling
     if args.distance:
         cfg["distance"]["name"] = args.distance
+    if args.index:
+        cfg["index"]["name"] = args.index
+    if args.seed is not None:
+        cfg["seed"] = args.seed
     k = cfg["eval"]["k"]
     enc, dist, idx = cfg["encoder"]["name"], cfg["distance"]["name"], cfg["index"]["name"]
     pooling = cfg["pooling"]["name"] if enc != "bow" else "n/a"
-    print(f"variant: encoder={enc} pooling={pooling} distance={dist} index={idx}   split={split}\n")
+    print(f"variant: encoder={enc} pooling={pooling} distance={dist} index={idx} seed={cfg['seed']}   split={split}\n")
 
     encode = make_encoder(cfg)
     corpus, queries, relevant = load_eval_set(split)

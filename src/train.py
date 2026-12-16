@@ -153,6 +153,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
     parser.add_argument("--pooling", choices=POOLINGS, help="override pooling.name from the config")
+    parser.add_argument("--seed", type=int, help="override seed: initial weights + batch order")
     parser.add_argument("--max-batches", type=int, help="quick test: train only this many batches")
     args = parser.parse_args()
 
@@ -170,6 +171,8 @@ def main():
         cfg["encoder"]["name"] = args.encoder
     if args.pooling:
         cfg["pooling"]["name"] = args.pooling
+    if args.seed is not None:
+        cfg["seed"] = args.seed
     if cfg["encoder"]["name"] == "bow":
         raise SystemExit("bow has no weights to train; pass --encoder rnn (or set encoder.name)")
     train(cfg, args.max_batches)
