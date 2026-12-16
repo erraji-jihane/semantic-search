@@ -9,6 +9,7 @@ run from the repo root: python src/run_eval.py [--encoder rnn] [--pooling max] [
 """
 
 import argparse
+import hashlib
 import json
 import time
 
@@ -22,7 +23,7 @@ from encoders import bow, encode_texts
 from evaluate import load_eval_set, recall_at_k
 from indexes import INDEXES, make_index
 from models import POOLINGS, build_model
-from paths import CONFIG, RESULTS
+from paths import CONFIG, RESULTS, VECTORS
 from train import checkpoint_path
 
 N_LATENCY = 200  # single queries timed for the latency numbers
@@ -57,6 +58,26 @@ def make_encoder(cfg):
     return encode
 
 
+def corpus_vectors(cfg, encode, texts):
+    """encode the whole corpus once per trained model and cache it, so other
+    distances / indexes / splits reuse the vectors. the file name holds a hash of
+    every setting the vectors depend on; a retrained checkpoint invalidates it."""
+    name = cfg["encoder"]["name"]
+    keys = {key: cfg.get(key) for key in ("encoder", "pooling", "tokenizer", "transformer", "seed")}
+    tag = hashlib.md5(json.dumps(keys, sort_keys=True).encode()).hexdigest()[:8]
+    stem = "bow" if name == "bow" else checkpoint_path(cfg).stem
+    path = VECTORS / f"{stem}_{tag}.npy"
+    fresh = path.exists() and (name == "bow" or path.stat().st_mtime > checkpoint_path(cfg).stat().st_mtime)
+    if fresh:
+        vectors = np.load(path)
+        if len(vectors) == len(texts):
+            return vectors, f"cached {path}"
+    vectors = encode(texts)
+    VECTORS.mkdir(parents=True, exist_ok=True)
+    np.save(path, vectors)
+    return vectors, f"encoded, saved {path}"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
@@ -89,11 +110,15 @@ def main():
     corpus, queries, relevant = load_eval_set(split)
     qids = list(corpus)
 
+    te = time.perf_counter()
+    vectors, how = corpus_vectors(cfg, encode, [corpus[q] for q in qids])
+    row_of = {q: i for i, q in enumerate(qids)}
     t0 = time.perf_counter()
     index = make_index(idx, dist, cfg["index"].get(idx))
-    index.build(encode([corpus[q] for q in qids]), qids)
+    index.build(vectors, qids)
     t1 = time.perf_counter()
-    top = index.search(encode([corpus[q] for q in queries]), k + 1)  # +1: the query itself is in the corpus
+    # queries are corpus questions: reuse their rows (+1: the query itself is in the corpus)
+    top = index.search(vectors[[row_of[q] for q in queries]], k + 1)
     t2 = time.perf_counter()
     scanned = getattr(index, "scanned", len(qids))  # approximate indexes report it; brute force scores all
     recall = recall_at_k(dict(zip(queries, top.tolist())), relevant, k)
@@ -108,7 +133,8 @@ def main():
     p50, p95 = np.percentile(times, [50, 95])
     budget = cfg["eval"]["latency_budget_ms"]
 
-    print(f"corpus {len(qids):,} encoded + indexed in {t1 - t0:.1f} s; "
+    print(f"corpus {len(qids):,} vectors: {how} ({t0 - te:.1f} s)")
+    print(f"index built in {t1 - t0:.1f} s; "
           f"{len(queries):,} queries searched in {t2 - t1:.1f} s")
     print(f"recall@{k} ({split}): {recall:.4f}")
     print(f"vectors scored per query: {scanned:,.0f} of {len(qids):,}")
@@ -120,7 +146,7 @@ def main():
     row = {"encoder": enc, "pooling": pooling, "distance": dist, "index": idx,
            "index_params": cfg["index"].get(idx, {}), "seed": cfg["seed"], "split": split,
            "recall": round(recall, 4), "p50_ms": round(p50, 1), "p95_ms": round(p95, 1),
-           "scanned": round(scanned), "build_s": round(t1 - t0, 1), "search_s": round(t2 - t1, 1),
+           "scanned": round(scanned), "encode_s": round(t0 - te, 1), "build_s": round(t1 - t0, 1), "search_s": round(t2 - t1, 1),
            "time": time.strftime("%Y-%m-%d %H:%M")}
     with open(RESULTS, "a") as f:
         f.write(json.dumps(row) + "\n")

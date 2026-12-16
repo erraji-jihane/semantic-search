@@ -17,3 +17,4 @@ EMB_NPY = Path("cache/embeddings.npy")
 CHECKPOINTS = Path("checkpoints")  # step 11 trained weights, one .pt per variant + seed
 
 RESULTS = Path("results/runs.jsonl")  # one json line per run_eval run, kept in git
+VECTORS = Path("cache/vectors")  # encoded corpus per trained model, reused across distances / indexes / splits
