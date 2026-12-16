@@ -11,6 +11,7 @@ run from the repo root: python src/run_eval.py [--encoder rnn] [--pooling max] [
 import argparse
 import hashlib
 import json
+import sys
 import time
 
 import numpy as np
@@ -79,6 +80,7 @@ def corpus_vectors(cfg, encode, texts):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # questions hold symbols cp1252 can't print
     parser = argparse.ArgumentParser()
     parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
     parser.add_argument("--pooling", choices=POOLINGS, help="override pooling.name from the config")
