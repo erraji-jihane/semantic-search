@@ -7,12 +7,15 @@ but never misses a match: the reference the approximate indexes
 lsh: random hyperplanes; rows with the same sign pattern share a bucket,
 only bucket mates of the query are scored. own numpy code.
 
+faiss_ivf: inverted file; k-means cells, a query scores only its nprobe
+nearest cells. faiss library (IndexIVFFlat).
+
 run from the repo root: python src/indexes.py   (hand check)
 """
 
 import numpy as np
 
-from distances import prepare, scores
+from distances import normalize, prepare, scores
 
 BATCH = 128  # queries per batch: 128 x 538k float32 scores ~ 275 MB
 
@@ -86,7 +89,60 @@ class LSH:
         return out
 
 
-INDEXES = {"brute_force": BruteForce, "lsh": LSH}  # faiss_ivf | hnsw come later
+class _Faiss:
+    """shared faiss plumbing: cosine = inner product on unit vectors, dot = inner product,
+    euclidean = l2. faiss row ids are mapped back to qids."""
+
+    def __init__(self, distance):
+        import faiss  # imported here so brute_force / lsh runs never need it
+        self.faiss, self.distance = faiss, distance
+        self.metric = faiss.METRIC_L2 if distance == "euclidean" else faiss.METRIC_INNER_PRODUCT
+
+    def prep(self, x):
+        x = np.ascontiguousarray(x, dtype=np.float32)
+        return normalize(x) if self.distance == "cosine" else x
+
+    def flat(self, dim):
+        """exact faiss index with the right metric (ivf's centroid finder)."""
+        return self.faiss.IndexFlatL2(dim) if self.distance == "euclidean" else self.faiss.IndexFlatIP(dim)
+
+    def to_qids(self, ids):
+        """faiss ids -> qids; -1 (not enough candidates) stays -1."""
+        return np.where(ids >= 0, self.qids[np.maximum(ids, 0)], -1)
+
+
+class FaissIVF(_Faiss):
+    """inverted file: k-means splits the corpus into `nlist` cells; a query
+    only scores the rows of its `nprobe` nearest cells."""
+
+    def __init__(self, distance, nlist=1024, nprobe=16, seed=0):
+        super().__init__(distance)
+        self.nlist, self.nprobe, self.seed = nlist, nprobe, seed
+
+    def build(self, vectors, qids, centroids=None):
+        """centroids: [nlist, dim] fixed cell centres instead of k-means (hand check)."""
+        x = self.prep(vectors)
+        self.qids = np.asarray(qids)
+        self.quantizer = self.flat(x.shape[1])
+        self.index = self.faiss.IndexIVFFlat(self.quantizer, x.shape[1], self.nlist, self.metric)
+        if centroids is None:
+            self.index.cp.seed = self.seed
+            self.index.train(x)  # k-means on (a sample of) the corpus
+        else:
+            self.quantizer.add(self.prep(centroids))
+            self.index.is_trained = True
+        self.index.add(x)  # each row goes into the list of its nearest centroid
+        self.index.nprobe = self.nprobe
+
+    def search(self, queries, k):
+        stats = self.faiss.cvar.indexIVF_stats
+        stats.reset()
+        _, ids = self.index.search(self.prep(queries), k)
+        self.scanned = stats.ndis / max(len(queries), 1)
+        return self.to_qids(ids)
+
+
+INDEXES = {"brute_force": BruteForce, "lsh": LSH, "faiss_ivf": FaissIVF}  # hnsw comes next
 
 
 def make_index(name, distance, params=None):
@@ -115,8 +171,21 @@ def main():
     top = lsh.search(np.array([[1.0, 2.0]]), k=3)
     assert top.tolist() == [[20, 21, -1]], top
     print(f"lsh top-3 for [1, 2]: {top.tolist()} (only its bucket is searched)")
+    print("hand check lsh: OK")
 
-    # sanity: lsh vs exact on random clustered data -> share of the true top-10 found
+    # hand check ivf: 2 fixed cells, centres [1, 0] and [0, 1], nprobe 1, cosine
+    #   qid 30 [10, 0] and 31 [9, 1] -> cell [1, 0];  32 [0, 10] and 33 [1, 9] -> cell [0, 1]
+    #   query [5, 4] (unit [0.781, 0.625]) is closer to centre [1, 0] (0.781 vs 0.625): only cell 1 is scored
+    #   cos: 31 0.845, 30 0.781; 33 (0.707) would be 3rd in brute force but sits in the other cell
+    ivf = make_index("faiss_ivf", "cosine", {"nlist": 2, "nprobe": 1})
+    ivf.build(np.array([[10.0, 0.0], [9.0, 1.0], [0.0, 10.0], [1.0, 9.0]]), [30, 31, 32, 33],
+              centroids=np.eye(2))
+    top = ivf.search(np.array([[5.0, 4.0]]), k=3)
+    assert top.tolist() == [[31, 30, -1]], top
+    print(f"ivf top-3 for [5, 4]: {top.tolist()} (only the nearest cell is searched)")
+    print("hand check ivf: OK\n")
+
+    # sanity: approximate vs exact on random clustered data -> share of the true top-10 found
     rng = np.random.default_rng(0)
     centers = rng.standard_normal((50, 32))
     x = (centers[rng.integers(0, 50, 20000)] + 0.5 * rng.standard_normal((20000, 32))).astype(np.float32)
@@ -124,14 +193,15 @@ def main():
     exact = make_index("brute_force", "cosine")
     exact.build(x, np.arange(len(x)))
     truth = exact.search(q, 10)
-    for bits, tables in [(8, 4), (12, 8), (16, 8)]:
-        lsh = make_index("lsh", "cosine", {"bits": bits, "tables": tables})
-        lsh.build(x, np.arange(len(x)))
-        got = lsh.search(q, 10)
+    for name, params in [("lsh", {"bits": 8, "tables": 4}), ("lsh", {"bits": 12, "tables": 8}),
+                         ("lsh", {"bits": 16, "tables": 8}),
+                         ("faiss_ivf", {"nlist": 128, "nprobe": 1}), ("faiss_ivf", {"nlist": 128, "nprobe": 8})]:
+        index = make_index(name, "cosine", params)
+        index.build(x, np.arange(len(x)))
+        got = index.search(q, 10)
         found = np.mean([len(set(g) & set(t)) / 10 for g, t in zip(got, truth)])
-        print(f"lsh bits {bits:>2} tables {tables}: finds {found:.0%} of exact top-10, "
-              f"scans {lsh.scanned:,.0f} of {len(x):,} rows")
-    print("hand check lsh: OK")
+        print(f"{name:<9} {str(params):<28} finds {found:4.0%} of exact top-10, "
+              f"scores {index.scanned:6,.0f} of {len(x):,} rows")
 
 
 if __name__ == "__main__":
