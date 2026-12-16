@@ -6,18 +6,19 @@ CSC 3310 Artificial Neural Networks, final project
 
 We build a "find similar questions" engine over the 537,931 unique questions of the
 Quora Question Pairs dataset. Given a new question, the engine returns the 10 most
-similar questions, with a budget of 50 ms per query on a laptop CPU. The engine has four
+similar questions, with a budget of 50 ms per query. The engine has four
 parts that can be swapped independently: the **encoder** (bag-of-words, RNN, LSTM, GRU,
 Transformer), the **pooling** (last, mean, max), the **distance** (cosine, dot,
 euclidean) and the **index** (brute force, LSH, IVF, HNSW). We change one part at a time
 and keep the data, the split and the training budget fixed. Each variant is measured on
-recall@10 and latency, over 3 seeds where the time budget allowed.
+recall@10 and latency on the test split, as mean ± std over 3 seeds.
 
-On validation, the gated recurrent encoders (LSTM 0.875, GRU 0.875) beat the plain RNN
-(0.859), the Transformer (0.837) and averaged GloVe vectors (0.691). Mean and max pooling
-beat last-state pooling. Cosine similarity, the same measure used in the training loss,
-beats dot product by a wide margin. HNSW keeps about 93% of brute-force recall while
-scoring under 1% of the corpus.
+On test, the gated recurrent encoders (LSTM 0.858 ± 0.001, GRU 0.857 ± 0.001) tie and beat
+the plain RNN (0.842), the Transformer (0.823) and averaged GloVe vectors (0.676); the
+validation ranking is unchanged. Max and mean pooling beat last-state pooling (0.829).
+Cosine similarity, the same measure used in the training loss, beats dot product by a wide
+margin (0.858 vs 0.259). HNSW keeps 99.5% of brute-force recall while scoring 0.4% of the
+corpus, and answers in 2.3 ms instead of 37 ms. Every variant meets the 50 ms budget.
 
 ## 1. Task and data
 
@@ -140,8 +141,15 @@ only in which rows they consider.
   took 42% of each training step on the CPU. Turning it off cut a step from 3.3 s to
   1.6 s and puts the Transformer on the same footing as the recurrent encoders, which have
   no dropout. Early stopping still guards against overfitting.
-- **Hardware:** a laptop CPU (Intel i5-1245U) with no GPU. One epoch takes about 5 min
-  (RNN/LSTM/GRU) to 15 min (Transformer).
+- **Hardware:** two machines with the same code, config and budget.
+  - Seed 0 was trained on a laptop CPU (Intel i5-1245U, no GPU): one epoch takes about
+    5 min (RNN/LSTM/GRU) to 15 min (Transformer).
+  - Seeds 1 and 2 were trained on a desktop with an NVIDIA GTX 1660 Ti (6 GB) and an Intel
+    i7-11700: a whole 5-epoch training takes 0.5 min (RNN) to 3 min (Transformer).
+  - **All test evaluations** (section 5.2) were run on the desktop, so the latencies come
+    from one machine. A query is encoded on the GPU and searched on the CPU.
+- **Best epochs vary by seed** (val loss): RNN at epoch 2–3 in every seed, the others
+  between epoch 2 and 5. The RNN always overfits earliest.
 
 ## 5. Results
 
@@ -193,9 +201,62 @@ The settings in bold were kept for the test runs.
 
 ### 5.2 Test (final numbers, mean ± std over seeds)
 
-> **TO FILL** from `results/RESULTS.md` once `scripts/run_all.sh` finishes. That file
-> lists, for every variant: recall@10 (mean ± std), the number of seeds, median and p95
-> latency, and the rows scored per query.
+15,287 test queries against the full corpus of 537,931 questions. ± is the standard
+deviation over seeds 0, 1 and 2; bow has no trained weights, so it has one run. All test
+runs were made on one machine (section 4), so the latencies are comparable. The same tables
+are in `results/RESULTS.md`.
+
+**Encoder** (mean pooling, cosine, brute force):
+
+| encoder | recall@10 | seeds | latency median | p95 |
+|---|---|---|---|---|
+| LSTM | **0.8577 ± 0.0009** | 3 | 37.3 ms | 42.0 ms |
+| GRU | 0.8569 ± 0.0005 | 3 | 36.2 ms | 39.7 ms |
+| RNN | 0.8419 ± 0.0012 | 3 | 35.8 ms | 38.4 ms |
+| Transformer | 0.8226 ± 0.0027 | 3 | 36.6 ms | 39.8 ms |
+| bow | 0.6764 | 1 | 28.3 ms | 29.6 ms |
+
+**Pooling** (LSTM, cosine, brute force):
+
+| pooling | recall@10 | seeds | latency median | p95 |
+|---|---|---|---|---|
+| max | **0.8605 ± 0.0028** | 3 | 37.6 ms | 44.9 ms |
+| mean | 0.8577 ± 0.0009 | 3 | 37.3 ms | 42.0 ms |
+| last | 0.8292 ± 0.0030 | 3 | 38.5 ms | 43.2 ms |
+
+**Distance** (mean pooling, brute force):
+
+| encoder | cosine | dot | euclidean |
+|---|---|---|---|
+| bow (1 run) | 0.6764 | 0.0170 | **0.6818** |
+| LSTM (3 seeds) | **0.8577 ± 0.0009** | 0.2587 ± 0.0199 | 0.8047 ± 0.0014 |
+
+**Index** (LSTM, mean pooling, cosine; settings from section 5.1):
+
+| index | recall@10 | share of brute-force recall | rows scored per query | latency median | p95 |
+|---|---|---|---|---|---|
+| brute force | 0.8577 ± 0.0009 | 100% | 537,931 | 37.3 ms | 42.0 ms |
+| HNSW | 0.8538 ± 0.0012 | 99.5% | 1,988 | **2.3 ms** | 5.0 ms |
+| IVF | 0.8405 ± 0.0004 | 98.0% | 17,274 | 4.3 ms | 7.5 ms |
+| LSH | 0.7093 ± 0.0025 | 82.7% | 3,085 | 5.6 ms | 8.3 ms |
+
+**What the test runs show**
+- **The validation ranking holds on test.** LSTM ≈ GRU > RNN > Transformer ≫ bow. Every
+  test recall is 0.015–0.018 lower than on val, for all encoders alike, so the test
+  queries are slightly harder but the order does not change.
+- **LSTM and GRU are tied.** Their gap (0.0008) is smaller than the spread between seeds.
+  The RNN is 0.016 behind and the Transformer 0.035 behind: both gaps are more than ten
+  standard deviations, so they are real.
+- **Max pooling is slightly ahead of mean** (0.0028, about one standard deviation), so the
+  two are close; **last** is clearly worse (−0.029).
+- **Dot product is unstable as well as bad.** Its standard deviation (0.020) is 20 times
+  that of cosine: the vector lengths were never trained, so each seed ends up with
+  different, arbitrary lengths.
+- **HNSW keeps 99.5% of brute-force recall** while scoring 0.37% of the corpus, and
+  answers 16 times faster (2.3 ms vs 37.3 ms). This is higher than the 93% measured on bow
+  vectors in section 5.1: trained vectors form tighter neighbourhoods, which the graph walk
+  finds more easily.
+- **Every variant meets the 50 ms budget**, at the median and at p95 (largest p95: 44.9 ms).
 
 ## 6. Discussion
 
@@ -232,7 +293,8 @@ The settings in bold were kept for the test runs.
 **Approximate search.**
 - Every approximate index trades recall for speed through one setting: nprobe for IVF,
   ef_search for HNSW, bits and tables for LSH.
-- HNSW gives the best trade-off: 93% of brute-force recall from 0.4% of the rows.
+- HNSW gives the best trade-off: on test with LSTM vectors, 99.5% of brute-force recall
+  from 0.4% of the rows (93% with bow vectors on val).
 - LSH is the weakest because its random planes ignore where the data lies. GloVe averages
   all point in a similar direction (the mean vector has length 3.2, while a typical row has
   length 3.6). Planes through the origin therefore put about 45,000 rows into a query's
@@ -243,11 +305,14 @@ The settings in bold were kept for the test runs.
 
 ## 7. Limitations
 
-- **CPU only.** Training and latency were measured on a laptop that throttles under long
-  loads, so latency numbers vary by a few ms between runs.
-- **Seeds.** The time budget allowed 3 seeds for the recurrent encoders. The Transformer
-  and the last/max pooling variants have fewer seeds where time ran out; the test tables
-  show the seed count for every variant.
+- **Two machines.** Seed 0 was trained on a CPU and seeds 1 and 2 on a GPU. The code,
+  config, data and budget are identical, and the spread between seeds stays small (at most
+  0.003 recall for cosine), but GPU and CPU arithmetic are not bit-identical. Latencies
+  include a GPU encode of the query, so they are lower than a CPU-only deployment would
+  see; validation latencies (section 5.1) were measured on the laptop and are not directly
+  comparable with the test latencies.
+- **Seeds.** Every trained variant has 3 seeds, which gives a rough standard deviation,
+  not a confidence interval.
 - **Frozen GloVe embeddings.** Fine-tuning the word vectors, or using a pretrained
   sentence encoder, would likely raise every number. We kept them frozen so that the
   comparison isolates the encoder.
@@ -265,4 +330,4 @@ bash scripts/run_all.sh          # trains the missing checkpoints, runs every te
 python src/summarize.py          # results/runs.jsonl -> results/RESULTS.md
 ```
 
-Code: https://github.com/erraji-jihane/semantic-search (private).
+Code: https://github.com/erraji-jihane/semantic-search

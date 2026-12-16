@@ -85,5 +85,5 @@ Each `src/*.py` with a `main` runs its own hand-computed checks.
 - [x] pooling: last, mean, max
 - [x] distances: cosine, dot, euclidean
 - [x] indexes: brute force, lsh (own code), faiss ivf, faiss hnsw
-- [ ] final runs: 3 seeds on test (`scripts/run_all.sh`)
-- [ ] results tables (`results/RESULTS.md`)
+- [x] final runs: 3 seeds on test (`scripts/run_all.sh`)
+- [x] results tables (`results/RESULTS.md`)

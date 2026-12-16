@@ -1,5 +1,13 @@
 # Handoff: where the project stands (2026-12-16, ~04:00)
 
+> **Update 05:40: finished on the GPU PC.** All test runs are done (3 seeds for every
+> trained variant, all evaluated on the GTX 1660 Ti PC), `results/RESULTS.md` is built and
+> section 5.2 of `report/REPORT.md` is filled; the abstract now quotes test numbers.
+> Notes: `src/train.py` needed a one-line fix to run on a GPU (loss target device). The
+> disk filled up once (each model's cached corpus vectors are ~550 MB in `cache/vectors/`,
+> safe to delete after its evals); the failed steps were re-run. The steps below are kept
+> for reference only.
+
 Read this first when continuing on another machine or in a new Claude session.
 
 ## Deadline and goal
