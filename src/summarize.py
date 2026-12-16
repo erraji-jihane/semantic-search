@@ -22,6 +22,7 @@ TABLES = [  # title, the part that changes, the other parts fixed
     ("pooling (lstm)", "pooling", {"encoder": "lstm", "distance": "cosine", "index": "brute_force"}),
     ("distance", "distance", {"index": "brute_force"}),
     ("index (lstm, cosine)", "index", {"encoder": "lstm", "pooling": "mean", "distance": "cosine"}),
+    ("index (lstm, max pooling, cosine)", "index", {"encoder": "lstm", "pooling": "max", "distance": "cosine"}),
 ]
 
 

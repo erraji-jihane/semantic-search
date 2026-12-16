@@ -240,6 +240,22 @@ are in `results/RESULTS.md`.
 | IVF | 0.8405 ± 0.0004 | 98.0% | 17,274 | 4.3 ms | 7.5 ms |
 | LSH | 0.7093 ± 0.0025 | 82.7% | 3,085 | 5.6 ms | 8.3 ms |
 
+**Best pooling with the best index** (LSTM, cosine). Max pooling had the highest
+brute-force recall, so it was also run with HNSW:
+
+| pooling | index | recall@10 | share of brute-force recall | latency median | p95 |
+|---|---|---|---|---|---|
+| max | brute force | **0.8605 ± 0.0028** | 100% | 37.6 ms | 44.9 ms |
+| max | HNSW | 0.8556 ± 0.0032 | 99.4% | 2.7 ms | 8.3 ms |
+| mean | HNSW | 0.8538 ± 0.0012 | 99.5% | 2.3 ms | 5.0 ms |
+
+- With brute force, max beats mean in every seed (by 0.0003, 0.0014 and 0.0067).
+- With HNSW, max is ahead on average by 0.0018, which is less than one standard deviation,
+  and it is behind on seed 0. So with HNSW, max and mean pooling are effectively tied.
+- **Recommended engine: LSTM + max pooling + cosine + HNSW**, 0.856 recall@10 in 2.7 ms.
+  LSTM + mean pooling + HNSW is an equally good choice, with steadier results across seeds
+  and lower p95 latency.
+
 **What the test runs show**
 - **The validation ranking holds on test.** LSTM ≈ GRU > RNN > Transformer ≫ bow. Every
   test recall is 0.015–0.018 lower than on val, for all encoders alike, so the test
