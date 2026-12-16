@@ -2,7 +2,7 @@
 
 <p class="sub">CSC 3310 Artificial Neural Networks · Final examination, project 1<br>
 <b>Jihane Erraji</b> (146126) · <b>Fatima Zahrae El Bchiker</b> (155574) · <b>Wissal Souilah</b> (156645)<br>
-code: github.com/erraji-jihane/semantic-search (every number below is reproduced by the README;
+code: <a href="https://github.com/erraji-jihane/semantic-search">https://github.com/erraji-jihane/semantic-search</a> (every number below is reproduced by the README;
 a longer version is <code>report/REPORT_detailed.pdf</code>)</p>
 
 **Summary.** We built a "find similar questions" engine over all 537,931 Quora questions:
