@@ -13,6 +13,7 @@ of the epoch with the lowest val loss are saved (early stopping on val).
 run from the repo root:
     python src/train.py --encoder rnn                    full training, saves a checkpoint
     python src/train.py --encoder rnn --max-batches 20   quick test: speed check, saves nothing
+    python src/train.py --encoder lstm --pooling max     other pooling, own checkpoint
 """
 
 import argparse
@@ -28,7 +29,7 @@ import yaml
 
 from embeddings import load_embeddings
 from encoders import encode_texts
-from models import build_model
+from models import POOLINGS, build_model
 from paths import CHECKPOINTS, CONFIG, SPLIT_TSV
 
 
@@ -151,6 +152,7 @@ def train(cfg, max_batches=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
+    parser.add_argument("--pooling", choices=POOLINGS, help="override pooling.name from the config")
     parser.add_argument("--max-batches", type=int, help="quick test: train only this many batches")
     args = parser.parse_args()
 
@@ -166,6 +168,8 @@ def main():
         cfg = yaml.safe_load(f)
     if args.encoder:
         cfg["encoder"]["name"] = args.encoder
+    if args.pooling:
+        cfg["pooling"]["name"] = args.pooling
     if cfg["encoder"]["name"] == "bow":
         raise SystemExit("bow has no weights to train; pass --encoder rnn (or set encoder.name)")
     train(cfg, args.max_batches)

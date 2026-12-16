@@ -5,7 +5,7 @@ plus single-query latency (encode + search, what one user would wait).
 default split is val (for tuning); --split test only for final numbers.
 trained encoders are loaded from the checkpoint src/train.py saved.
 
-run from the repo root: python src/run_eval.py [--encoder rnn] [--distance dot] [--split test]
+run from the repo root: python src/run_eval.py [--encoder rnn] [--pooling max] [--distance dot] [--split test]
 """
 
 import argparse
@@ -20,7 +20,7 @@ from embeddings import load_embeddings
 from encoders import bow, encode_texts
 from evaluate import load_eval_set, recall_at_k
 from indexes import make_index
-from models import build_model
+from models import POOLINGS, build_model
 from paths import CONFIG
 from train import checkpoint_path
 
@@ -59,6 +59,7 @@ def make_encoder(cfg):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
+    parser.add_argument("--pooling", choices=POOLINGS, help="override pooling.name from the config")
     parser.add_argument("--distance", choices=NAMES, help="override distance.name from the config")
     parser.add_argument("--split", default="val", choices=["val", "test"])
     args = parser.parse_args()
@@ -68,6 +69,8 @@ def main():
         cfg = yaml.safe_load(f)
     if args.encoder:
         cfg["encoder"]["name"] = args.encoder
+    if args.pooling:
+        cfg["pooling"]["name"] = args.pooling
     if args.distance:
         cfg["distance"]["name"] = args.distance
     k = cfg["eval"]["k"]
