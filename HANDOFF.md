@@ -59,9 +59,16 @@ Read this first when continuing on another machine or in a new Claude session.
    python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
    ```
    The last line must print `True` and the GPU name.
-4. Unzip `semantic-search-files.zip` into the repo root. It holds
+4. Download the data and the trained models (not in git, 430 MB) from the GitHub release,
+   and unzip them into the repo root:
+   ```
+   gh release download handoff-2026-12-16 -p semantic-search-files.zip
+   unzip semantic-search-files.zip
+   ```
+   Without `gh`: open the repo on github.com → Releases → `handoff-2026-12-16` → download
+   `semantic-search-files.zip`, then unzip it in the repo folder. It holds
    `data/processed/pairs_split.tsv`, `cache/vocab.json`, `cache/embeddings.npy` and
-   `checkpoints/*.pt`.
+   `checkpoints/*.pt`. Check: `ls checkpoints` shows 6 `.pt` files.
 5. Quick test: `python src/train.py --encoder lstm --max-batches 20` must say `on cuda`.
 6. Start a fresh results file, so all final latencies come from one machine, then run
    everything:
