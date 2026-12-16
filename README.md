@@ -63,7 +63,8 @@ src/summarize.py         step 16  results/runs.jsonl -> results/RESULTS.md
 src/stress.py            step 17  shuffle, length buckets, distances, swap, scaling, curves
 src/demo.py              step 18  live demo: one query, top 5 from two encoders
 src/plots.py             step 19  report figures -> results/plots/
-report/                  REPORT.md/.pdf (4 pages), REPORT_detailed.md/.pdf (long version), build_pdf.py
+report/latex/            report.tex/.pdf (final 4-page report), slides.tex/.pdf (defense), build: tectonic report.tex
+report/                  REPORT_detailed.md/.pdf (long version), REPORT.md (markdown draft), build_pdf.py
 scripts/run_all.sh       every final run in one queue
 data/ cache/ checkpoints/ logs/   generated, not committed
 results/                 runs.jsonl (every run), stress/ (json), plots/ (png); RESULTS.md is generated
@@ -79,8 +80,9 @@ python src/run_eval.py --config configs/variants/index_hnsw.yaml --split test   
 bash scripts/run_all.sh                    # every Table 1 run (trains missing seeds first)
 python src/summarize.py                    # Table 1 -> results/RESULTS.md
 python src/stress.py shuffle distances swap scaling curves   # Table 2 + data for the figures
-python src/plots.py                        # Figures 1-3 -> results/plots/
-python report/build_pdf.py                 # report/REPORT.pdf
+python src/plots.py                        # Figures 1-4 -> results/plots/
+cd report/latex && tectonic report.tex && tectonic slides.tex   # final report + slides (or upload to overleaf)
+python report/build_pdf.py REPORT_detailed # long version, report/REPORT_detailed.pdf
 python src/demo.py "How can I learn Python fast?" --encoders lstm bow   # live demo
 ```
 

@@ -1,0 +1,221 @@
+% build: tectonic slides.tex  (10-minute defense)
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{figures/}{../../results/plots/}}
+
+\definecolor{accent}{HTML}{1F5FAD}
+\definecolor{soft}{HTML}{5A6270}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{footline}{\hfill\color{soft}\footnotesize\insertframenumber\,/\,\inserttotalframenumber\hspace{1em}\vspace{0.6em}}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\take}[1]{\vfill{\color{accent}\rule{\linewidth}{0.4pt}}\\[0.2em]\textbf{Takeaway:} #1}
+
+\title{Semantic Search Engine}
+\subtitle{Which encoder, which distance, which index?}
+\author{Jihane Erraji \and Fatima Zahrae El Bchiker \and Wissal Souilah}
+\institute{CSC 3310 Artificial Neural Networks --- Final examination, Project 1\\[0.4em]
+  \url{https://github.com/erraji-jihane/semantic-search}}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{The task}
+  \begin{itemize}
+    \item Given a new question, return the \textbf{10 most similar} of \textbf{537,931} Quora questions
+          in \textbf{under 50\,ms}.
+    \item One pipeline, four swappable parts:
+  \end{itemize}
+  \vspace{0.6em}
+  \begin{center}
+  \begin{tabular}{cccc}
+    \textbf{encoder} & \textbf{pooling} & \textbf{distance} & \textbf{index} \\
+    bow, RNN, LSTM, & last, mean, max & cosine, dot, & brute force, LSH, \\
+    GRU, Transformer & & euclidean & FAISS IVF, HNSW \\
+  \end{tabular}
+  \end{center}
+  \vspace{0.6em}
+  \begin{itemize}
+    \item \textbf{Fair comparison:} one part changes at a time; data, split and training budget fixed;
+          mean $\pm$ std over 3 seeds.
+    \item Each swap is \textbf{one line}: \code{configs/variants/encoder\_gru.yaml} = \code{encoder: \{name: gru\}}.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Setup}
+  \begin{columns}[T]
+    \begin{column}{0.5\linewidth}
+      \textbf{Data and split}
+      \begin{itemize}
+        \item 404,288 pairs, 537,931 questions
+        \item Leakage-free split: connected components (union--find) of the duplicate graph,
+              80/10/10
+        \item Test: 15,287 queries with $\ge$ 1 duplicate
+      \end{itemize}
+      \vspace{0.5em}
+      \textbf{Metric}
+      \[\text{recall@10} = \frac{|\text{top-10} \cap \text{duplicates}|}{\min(|\text{duplicates}|,10)}\]
+      Latency = encode + search, median and p95.
+    \end{column}
+    \begin{column}{0.5\linewidth}
+      \textbf{Model and training}
+      \begin{itemize}
+        \item Frozen GloVe 300-d inputs, hidden size 256
+        \item Siamese encoder, in-batch negatives (InfoNCE, $\tau = 0.05$, batch 256)
+        \item Adam $10^{-3}$, 5 epochs, $\le$ 2\,h, best val epoch kept
+        \item All choices made on val, numbers on test
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Results: which part decides what?}
+  \centering\footnotesize
+  \begin{tabular}{llcc}
+    \toprule
+    part & variant & recall@10 & median ms \\
+    \midrule
+    encoder  & \textbf{LSTM} / GRU / RNN / Transformer & \textbf{0.858} / 0.857 / 0.842 / 0.823 & 36--37 \\
+             & bow (GloVe mean) & 0.676 & 28 \\
+    pooling  & \textbf{max} / mean / last & \textbf{0.861} / 0.858 / 0.829 & 37--39 \\
+    distance & \textbf{cosine} / euclidean / dot & \textbf{0.858} / 0.805 / 0.259 & 36--38 \\
+    index    & brute / \textbf{HNSW} / IVF / LSH & 0.858 / \textbf{0.854} / 0.841 / 0.709 & 37.3 / \textbf{2.3} / 4.3 / 5.6 \\
+    \midrule
+    best     & \textbf{LSTM + max + cosine + HNSW} & \textbf{0.856 $\pm$ 0.003} & \textbf{2.7} \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.6em}
+  \begin{itemize}
+    \item Seed std $\le$ 0.003, so gaps above 0.01 are real.
+    \item \textbf{Encoder} sets quality, \textbf{distance} can destroy it, \textbf{index} sets speed (16$\times$ faster, $-0.004$).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Does the best encoder still win with an approximate index?}
+  \centering
+  \includegraphics[width=0.82\linewidth]{recall_vs_latency.png}
+  \begin{itemize}\small
+    \item HNSW keeps \textbf{99.5--99.7\%} of brute-force recall; the encoder ranking is unchanged.
+    \item Below 1\,ms, \textbf{encoding dominates}: the RNN becomes the best choice. A poor index (LSH) hides the ranking.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Word order: shuffle the words of every query}
+  \begin{columns}[c]
+    \begin{column}{0.55\linewidth}
+      \includegraphics[width=\linewidth]{shuffle.png}
+    \end{column}
+    \begin{column}{0.45\linewidth}
+      \begin{itemize}
+        \item bow: no change (it cannot see order)
+        \item LSTM, GRU: $-0.037$ --- they use order most
+        \item RNN, Transformer: $-0.017$
+        \item Shuffled, trained encoders still beat bow by 0.13
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \take{most of the gain comes from learning \emph{which words matter}; order adds the last 2--4\%.}
+\end{frame}
+
+\begin{frame}{Length and pooling}
+  \centering
+  \includegraphics[width=0.92\linewidth]{length_buckets.png}
+  \begin{itemize}\small
+    \item Curves \textbf{separate from about 12 tokens}: the RNN falls behind (vanishing gradient); LSTM/GRU gates carry early words.
+    \item LSTM last state vs mean on 21--40 tokens: \textbf{0.704 vs 0.828}. Pooling reads every position directly.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Distances: when are the top-10 lists identical?}
+  \centering\small
+  \begin{tabular}{lccc}
+    \toprule
+    LSTM vectors & recall: cos / dot / eucl & cos = dot & cos = eucl \\
+    \midrule
+    raw         & 0.858 / 0.279 / 0.803 & 0\%    & 5.0\% \\
+    unit length & 0.858 / 0.858 / 0.858 & 99.9\% & 99.6\% \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.8em}
+  \[\|q-x\|^2 = \|q\|^2 + \|x\|^2 - 2\,q^\top x \qquad\Rightarrow\qquad \|x\|=1 \text{ for all } x:\ \text{same ranking}\]
+  \begin{itemize}
+    \item The loss trains only the \textbf{direction}; vector length is untrained noise.
+    \item Dot product rewards length $\Rightarrow$ ``hub'' vectors top every list (bow: recall 0.017).
+  \end{itemize}
+  \take{search with the similarity the loss was trained with, or normalize first.}
+\end{frame}
+
+\begin{frame}{Same size is not the same space}
+  \centering
+  \begin{tabular}{lc}
+    \toprule
+    index built from Transformer vectors, queried with & recall@10 \\
+    \midrule
+    Transformer vectors & 0.821 \\
+    GRU vectors (both 256-d) & \textbf{0.000} \\
+    GRU vectors after one orthogonal rotation (Procrustes) & \textbf{0.738} \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.8em}
+  \begin{itemize}
+    \item Cosine is rotation-invariant, so each training run ends in its own rotated coordinate system
+          (mean cosine GRU vs Transformer: 0.009).
+    \item $W = UV^\top$ from the SVD of $G^\top T$, fitted on 50,000 \emph{train} questions.
+  \end{itemize}
+  \take{rebuild (or re-align) the index whenever the encoder changes.}
+\end{frame}
+
+\begin{frame}{Scale: 10k $\rightarrow$ 538k questions}
+  \centering
+  \includegraphics[width=0.9\linewidth]{scaling.png}
+  \begin{itemize}\small
+    \item Brute force is $O(n)$: 0.56 $\rightarrow$ 27.4\,ms; it would pass 50\,ms near \textbf{1M questions}.
+    \item HNSW stays flat at \textbf{$\approx$0.6\,ms}, keeps 99.4\% of the exact top-10; it pays in build time (92\,s) and +27\% memory.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Conclusion}
+  \begin{itemize}
+    \item \textbf{Recommended engine:} LSTM + max pooling + cosine + HNSW --- recall@10 \textbf{0.856} in \textbf{2.7\,ms}.
+    \item The \textbf{encoder} decides quality; gated RNNs win with frozen GloVe and 120k pairs.
+    \item The \textbf{distance} must match the training loss.
+    \item The \textbf{index} decides speed and scale, and a good one keeps the encoder ranking.
+  \end{itemize}
+  \vspace{0.8em}
+  \textbf{Limitations:} a pretrained Transformer (BERT-style) would likely invert the encoder ranking;
+  index settings tuned on bow vectors.
+\end{frame}
+
+\begin{frame}[fragile]{Live demo and live swap}
+  \textbf{Demo:} one query, top 5 from two encoders side by side
+{\footnotesize\begin{verbatim}
+python src/demo.py "How can I learn to code fast?" --encoders lstm bow
+\end{verbatim}}
+  \vspace{0.6em}
+  \textbf{Live swap:} change one part with one config file
+{\footnotesize\begin{verbatim}
+python src/run_eval.py --config configs/variants/index_hnsw.yaml --split test
+python src/run_eval.py --config configs/variants/encoder_gru.yaml --split test
+\end{verbatim}}
+  \vfill
+  \centering Thank you --- questions?\\[0.3em]
+  \small\url{https://github.com/erraji-jihane/semantic-search}
+\end{frame}
+
+\end{document}

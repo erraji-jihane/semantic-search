@@ -12,6 +12,7 @@
 \usepackage{wrapfig}
 \usepackage{caption}
 \usepackage{enumitem}
+\usepackage{needspace}
 \usepackage{xcolor}
 \usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black,citecolor=blue!60!black]{hyperref}
 
@@ -33,7 +34,7 @@
 \begin{document}
 
 \begin{center}
-  {\LARGE\bfseries Semantic Search Engine: Which Encoder, Which Distance, Which Index?}\\[0.6em]
+  {\LARGE\bfseries Semantic Search Engine:\\[0.2em] Which Encoder, Which Distance, Which Index?}\\[0.6em]
   {\large Jihane Erraji (146126) \quad Fatima Zahrae El Bchiker (155574) \quad Wissal Souilah (156645)}\\[0.3em]
   CSC~3310 Artificial Neural Networks --- Final examination, Project~1\\[0.2em]
   Code and reproduction: \url{https://github.com/erraji-jihane/semantic-search}
@@ -149,6 +150,7 @@ equal latency it is the better choice there. (2)~\textbf{LSH compresses the rank
 best (0.527 vs 0.478 for the LSTM). The quality order of the encoders survives a good index, but a poor
 index can hide it.
 
+\needspace{12\baselineskip}
 \section{Why the encoders differ: word order, length and pooling}
 
 \begin{wrapfigure}{r}{0.42\linewidth}
@@ -272,7 +274,7 @@ index choice is about headroom and cost, not feasibility.
         \code{python src/stress.py shuffle distances swap scaling curves} and \code{python src/plots.py}
         (Table~\ref{tab:dist}, Figures~\ref{fig:curves}--\ref{fig:scaling}), \code{python src/demo.py "<question>"}
         (live demo: top 5 from two encoders side by side). Live swap:
-        \code{python src/run\_eval.py --config configs/variants/index\_hnsw.yaml --split test}.
+        \code{python src/run\_eval.py -{}-config configs/variants/index\_hnsw.yaml -{}-split test}.
 \end{itemize}
 
 \end{document}
