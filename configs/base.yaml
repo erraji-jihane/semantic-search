@@ -53,3 +53,4 @@ distance:
 
 index:
   name: brute_force      # brute_force | lsh | faiss_ivf | hnsw
+  lsh: {bits: 16, tables: 8}   # bits per code (more = smaller buckets), tables (more = more candidates)

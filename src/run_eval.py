@@ -90,11 +90,12 @@ def main():
     qids = list(corpus)
 
     t0 = time.perf_counter()
-    index = make_index(idx, dist)
+    index = make_index(idx, dist, cfg["index"].get(idx))
     index.build(encode([corpus[q] for q in qids]), qids)
     t1 = time.perf_counter()
     top = index.search(encode([corpus[q] for q in queries]), k + 1)  # +1: the query itself is in the corpus
     t2 = time.perf_counter()
+    scanned = getattr(index, "scanned", len(qids))  # approximate indexes report it; brute force scores all
     recall = recall_at_k(dict(zip(queries, top.tolist())), relevant, k)
 
     # latency: one query at a time, encode + search
@@ -110,6 +111,7 @@ def main():
     print(f"corpus {len(qids):,} encoded + indexed in {t1 - t0:.1f} s; "
           f"{len(queries):,} queries searched in {t2 - t1:.1f} s")
     print(f"recall@{k} ({split}): {recall:.4f}")
+    print(f"vectors scored per query: {scanned:,.0f} of {len(qids):,}")
     print(f"latency per query: median {p50:.1f} ms, p95 {p95:.1f} ms "
           f"(budget {budget} ms: {'OK' if p95 < budget else 'OVER'})\n")
 
@@ -118,7 +120,7 @@ def main():
     row = {"encoder": enc, "pooling": pooling, "distance": dist, "index": idx,
            "index_params": cfg["index"].get(idx, {}), "seed": cfg["seed"], "split": split,
            "recall": round(recall, 4), "p50_ms": round(p50, 1), "p95_ms": round(p95, 1),
-           "build_s": round(t1 - t0, 1), "search_s": round(t2 - t1, 1),
+           "scanned": round(scanned), "build_s": round(t1 - t0, 1), "search_s": round(t2 - t1, 1),
            "time": time.strftime("%Y-%m-%d %H:%M")}
     with open(RESULTS, "a") as f:
         f.write(json.dumps(row) + "\n")
