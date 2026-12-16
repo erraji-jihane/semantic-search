@@ -9,6 +9,7 @@ run from the repo root: python src/run_eval.py [--encoder rnn] [--pooling max] [
 """
 
 import argparse
+import json
 import time
 
 import numpy as np
@@ -21,7 +22,7 @@ from encoders import bow, encode_texts
 from evaluate import load_eval_set, recall_at_k
 from indexes import INDEXES, make_index
 from models import POOLINGS, build_model
-from paths import CONFIG
+from paths import CONFIG, RESULTS
 from train import checkpoint_path
 
 N_LATENCY = 200  # single queries timed for the latency numbers
@@ -111,6 +112,16 @@ def main():
     print(f"recall@{k} ({split}): {recall:.4f}")
     print(f"latency per query: median {p50:.1f} ms, p95 {p95:.1f} ms "
           f"(budget {budget} ms: {'OK' if p95 < budget else 'OVER'})\n")
+
+    # one json line per run, for the results table
+    RESULTS.parent.mkdir(exist_ok=True)
+    row = {"encoder": enc, "pooling": pooling, "distance": dist, "index": idx,
+           "index_params": cfg["index"].get(idx, {}), "seed": cfg["seed"], "split": split,
+           "recall": round(recall, 4), "p50_ms": round(p50, 1), "p95_ms": round(p95, 1),
+           "build_s": round(t1 - t0, 1), "search_s": round(t2 - t1, 1),
+           "time": time.strftime("%Y-%m-%d %H:%M")}
+    with open(RESULTS, "a") as f:
+        f.write(json.dumps(row) + "\n")
 
     # one example: top 5 for the first query, correct answers marked
     q = queries[0]
