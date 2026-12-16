@@ -53,6 +53,6 @@ distance:
 
 index:
   name: brute_force      # brute_force | lsh | faiss_ivf | hnsw
-  lsh: {bits: 16, tables: 8}   # bits per code (more = smaller buckets), tables (more = more candidates)
-  faiss_ivf: {nlist: 1024, nprobe: 16}   # k-means cells; cells scored per query (16/1024 ~ 1.6% of the corpus)
-  hnsw: {m: 32, ef_construction: 100, ef_search: 64}   # links per row; build-time and search-time candidate lists
+  lsh: {bits: 12, tables: 16}   # tuned on val (bow): 16 bits x 8 tables found too few; bits per code (more = smaller buckets), tables (more = more candidates)
+  faiss_ivf: {nlist: 1024, nprobe: 32}   # k-means cells; cells scored per query (tuned on val: 16 -> 32)
+  hnsw: {m: 32, ef_construction: 100, ef_search: 128}   # tuned on val: 64 -> 128; links per row; build-time and search-time candidate lists
