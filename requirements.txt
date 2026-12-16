@@ -1,0 +1,6 @@
+# python 3.14; on a gpu pc install torch from the cuda index first (see HANDOFF.md)
+torch==2.12.1
+numpy==2.5.0
+pandas==3.0.5
+PyYAML==6.0.3
+faiss-cpu==1.14.3
