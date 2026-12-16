@@ -1,9 +1,10 @@
 """report/REPORT.md -> report/report.html -> report/REPORT.pdf (edge headless print).
 
-run from the repo root: python report/build_pdf.py
+run from the repo root: python report/build_pdf.py [REPORT_detailed]  (default: REPORT)
 """
 
 import subprocess
+import sys
 from pathlib import Path
 
 import markdown
@@ -36,12 +37,13 @@ pre { font-size: 7.8pt; background: #f5f5f5; padding: 4px 6px; margin: 3px 0; wh
 
 
 def main():
-    text = (HERE / "REPORT.md").read_text(encoding="utf-8")
+    name = sys.argv[1] if len(sys.argv) > 1 else "REPORT"  # md file in report/, without .md
+    text = (HERE / f"{name}.md").read_text(encoding="utf-8")
     body = markdown.markdown(text, extensions=["tables", "fenced_code", "md_in_html"])
     html = f"<!DOCTYPE html><html><head><meta charset='utf-8'><style>{CSS}</style></head><body>{body}</body></html>"
     out_html = HERE / "report.html"
     out_html.write_text(html, encoding="utf-8")
-    pdf = HERE / "REPORT.pdf"
+    pdf = HERE / f"{name}.pdf"
     subprocess.run([str(EDGE), "--headless", "--disable-gpu", "--no-pdf-header-footer",
                     f"--print-to-pdf={pdf}", out_html.as_uri()], check=True, capture_output=True, timeout=120)
     print(f"saved {pdf} ({pdf.stat().st_size / 1e3:.0f} kB)")

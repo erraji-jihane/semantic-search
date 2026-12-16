@@ -1,7 +1,9 @@
 # Semantic search engine: which encoder, which distance, which index?
 
-<p class="sub">CSC 3310 Artificial Neural Networks · Final examination, project 1 ·
-code: github.com/erraji-jihane/semantic-search (every number below is reproduced by the README)</p>
+<p class="sub">CSC 3310 Artificial Neural Networks · Final examination, project 1<br>
+<b>Jihane Erraji</b> (146126) · <b>Fatima Zahrae El Bchiker</b> (155574) · <b>Wissal Souilah</b> (156645)<br>
+code: github.com/erraji-jihane/semantic-search (every number below is reproduced by the README;
+a longer version is <code>report/REPORT_detailed.pdf</code>)</p>
 
 **Summary.** We built a "find similar questions" engine over all 537,931 Quora questions:
 a query must return its 10 best matches in under 50 ms. The engine is one pipeline with four
@@ -68,7 +70,18 @@ are real. LSTM and GRU are tied (gap 0.0008); both beat the RNN (−0.016) and t
 index setting (HNSW ef_search, IVF nprobe, LSH bits × tables), ★ = exact brute force. Seed-0 models,
 all 15,287 test queries, same machine as Table 1.</p>
 
-⟨FIG1 TEXT⟩
+**The best encoder still wins once the index is approximate (Figure 1).** With HNSW the
+encoder ranking is the same at every ef_search (LSTM ≥ GRU > RNN > Transformer ≫ bow), and
+every trained encoder keeps **99.5–99.7%** of its brute-force recall at ef_search = 128; IVF
+at nprobe = 64 keeps 98.6–99.1%. bow keeps only 93% with HNSW: its averaged vectors are
+crowded in one direction, so the graph's neighbourhoods are less clear. Two effects change
+the picture at the fast end. (1) Once search takes < 1 ms, **encoding dominates latency**:
+the LSTM spends 1.32 of its 1.76 ms encoding, so the RNN (0.47 ms encode) is the only trained
+encoder under 1 ms (0.840 at 0.97 ms), and at equal latency it is the better choice there.
+(2) **LSH compresses the ranking**: it keeps only 88–93% of brute-force recall, and at its
+coarsest setting (14 bits × 8 tables) the Transformer is best (0.527 vs 0.478 for the LSTM).
+So the quality order of the encoders survives a good index, but a poor index can hide it.
+Below 2 ms the IVF points zig-zag because single-query timings are within noise.
 
 ## 3. Why the encoders differ: word order, length and pooling
 
@@ -132,7 +145,16 @@ list (recall 0.017). Euclidean penalizes length differences instead of rewarding
 hurts less (−0.055). Rule: **search with the similarity the loss was trained with**, or
 normalize first; then the distance choice no longer matters.
 
-⟨SWAP TEXT⟩
+**Same size is not the same space.** We built an index from Transformer vectors and
+queried it with GRU vectors of the same questions (both 256-d). Recall@10 falls from 0.821
+(Transformer queries) to **0.000**: the cosine between a question's GRU and Transformer
+vector is 0.009 on average, so the two are unrelated directions. The loss only compares
+vectors *within* one encoder, and cosine does not change under a rotation, so each
+training run ends in its own, arbitrarily rotated coordinate system. Fitting one orthogonal
+rotation W on 50,000 **train** questions (Procrustes: W = UVᵀ from the SVD of GᵀT) maps
+GRU vectors into the Transformer space: recall rises to **0.738** (90% of the Transformer's
+own) and the cosine to 0.707. Rule: an index must be rebuilt (or re-aligned) whenever the
+encoder changes, even if the dimension stays the same.
 
 ## 5. Scale and efficiency
 
@@ -140,7 +162,16 @@ normalize first; then the distance choice no longer matters.
 <p class="cap"><b>Figure 4.</b> Brute force vs HNSW as the corpus grows from 10k to 538k questions
 (LSTM vectors, search only, log–log).</p>
 
-⟨SCALE TEXT⟩
+**Every 10× more data costs brute force 10× in latency, and HNSW mostly build time.**
+From 10k to 100k questions, brute-force search time grows 9.5× (0.56 → 5.3 ms) and reaches
+27.4 ms at 538k: it is O(n), every row is scored. HNSW grows 3.0× over the same step and then
+stays flat (0.59 → 0.61 ms from 100k to 538k), about O(log n), while it keeps **99.4–99.9%**
+of the exact top-10. HNSW pays elsewhere: build time grows faster than n (0.3 s at 10k, 92 s
+at 538k), and its memory is 27% above the raw vectors at every size (the graph links:
+697 vs 551 MB at 538k); both grow 10× per 10× of data. Extrapolating the linear trend,
+brute force alone would exceed the 50 ms budget near 1M questions, while HNSW would still
+answer in about 1 ms. At 538k brute force still fits, so the index choice is about headroom
+and cost, not feasibility.
 
 ## 6. Limitations and how to reproduce
 

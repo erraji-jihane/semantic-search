@@ -63,10 +63,10 @@ src/summarize.py         step 16  results/runs.jsonl -> results/RESULTS.md
 src/stress.py            step 17  shuffle, length buckets, distances, swap, scaling, curves
 src/demo.py              step 18  live demo: one query, top 5 from two encoders
 src/plots.py             step 19  report figures -> results/plots/
-report/                  REPORT.md (source), REPORT.pdf, build_pdf.py
+report/                  REPORT.md/.pdf (4 pages), REPORT_detailed.md/.pdf (long version), build_pdf.py
 scripts/run_all.sh       every final run in one queue
 data/ cache/ checkpoints/ logs/   generated, not committed
-results/                 runs.jsonl (every run), RESULTS.md (Table 1), stress/ (json), plots/ (png)
+results/                 runs.jsonl (every run), stress/ (json), plots/ (png); RESULTS.md is generated
 ```
 
 ## Reproduce
@@ -99,6 +99,6 @@ Each `src/*.py` with a `main` runs its own hand-computed checks.
 - [x] distances: cosine, dot, euclidean
 - [x] indexes: brute force, lsh (own code), faiss ivf, faiss hnsw
 - [x] final runs: 3 seeds on test (`scripts/run_all.sh`)
-- [x] results tables (`results/RESULTS.md`)
+- [x] results tables (`python src/summarize.py`)
 - [x] stress tests, figures, live demo, one config file per variant
-- [x] report (`report/REPORT.pdf`, at most 4 pages)
+- [x] report (`report/REPORT.pdf`, at most 4 pages; `report/REPORT_detailed.pdf`, long version)

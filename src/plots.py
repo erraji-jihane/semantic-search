@@ -61,13 +61,13 @@ def recall_vs_latency():
         ax.text(50, 0.02, " 50 ms budget", color=INK2, fontsize=7, rotation=90, va="bottom")
         ax.set_xscale("log")
         ax.set_title(label, color=INK, fontsize=9)
-        ax.set_xlabel("latency per query, ms (encode + search, log)")
+        ax.set_xlabel("latency, ms (log)")  # short: three panels side by side
     axes[0].set_ylabel("recall@10 (test)")
     axes[0].set_ylim(0, 0.9)
     handles, labels = axes[0].get_legend_handles_labels()
     star = plt.Line2D([], [], marker="*", color=INK2, linestyle="none", markersize=9, label="brute force")
     fig.legend(handles + [star], labels + ["brute force (exact)"], loc="lower center", ncol=6,
-               bbox_to_anchor=(0.5, -0.08))
+               bbox_to_anchor=(0.5, -0.14))
     fig.savefig(OUT / "recall_vs_latency.png")
     plt.close(fig)
 

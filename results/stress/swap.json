@@ -1,0 +1,7 @@
+{
+ "transformer_queries": 0.821,
+ "gru_queries": 0.0,
+ "gru_queries_rotated": 0.7384,
+ "cos_same_question_raw": 0.0093,
+ "cos_same_question_rotated": 0.7073
+}

@@ -1,0 +1,1002 @@
+[
+ {
+  "encoder": "bow",
+  "index": "brute_force",
+  "params": {},
+  "recall": 0.6766,
+  "encode_ms": 0.02,
+  "search_ms": 37.249,
+  "search_p95_ms": 40.734,
+  "latency_ms": 37.27,
+  "scanned": 537931,
+  "build_s": 0.4,
+  "search_all_s": 57.9
+ },
+ {
+  "encoder": "bow",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 1
+  },
+  "recall": 0.3389,
+  "encode_ms": 0.02,
+  "search_ms": 0.288,
+  "search_p95_ms": 0.602,
+  "latency_ms": 0.31,
+  "scanned": 330,
+  "build_s": 9.4,
+  "search_all_s": 0.8
+ },
+ {
+  "encoder": "bow",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 4
+  },
+  "recall": 0.5019,
+  "encode_ms": 0.02,
+  "search_ms": 0.309,
+  "search_p95_ms": 0.52,
+  "latency_ms": 0.33,
+  "scanned": 1961,
+  "build_s": 9.4,
+  "search_all_s": 2.8
+ },
+ {
+  "encoder": "bow",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 16
+  },
+  "recall": 0.6012,
+  "encode_ms": 0.02,
+  "search_ms": 1.199,
+  "search_p95_ms": 1.847,
+  "latency_ms": 1.22,
+  "scanned": 8941,
+  "build_s": 9.4,
+  "search_all_s": 11.5
+ },
+ {
+  "encoder": "bow",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 64
+  },
+  "recall": 0.6546,
+  "encode_ms": 0.02,
+  "search_ms": 4.673,
+  "search_p95_ms": 6.135,
+  "latency_ms": 4.69,
+  "scanned": 41410,
+  "build_s": 9.4,
+  "search_all_s": 45.6
+ },
+ {
+  "encoder": "bow",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 16
+  },
+  "recall": 0.597,
+  "encode_ms": 0.02,
+  "search_ms": 0.289,
+  "search_p95_ms": 0.495,
+  "latency_ms": 0.31,
+  "scanned": 322,
+  "build_s": 90.6,
+  "search_all_s": 0.7
+ },
+ {
+  "encoder": "bow",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 32
+  },
+  "recall": 0.6123,
+  "encode_ms": 0.02,
+  "search_ms": 0.206,
+  "search_p95_ms": 0.289,
+  "latency_ms": 0.23,
+  "scanned": 441,
+  "build_s": 90.6,
+  "search_all_s": 1.1
+ },
+ {
+  "encoder": "bow",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 64
+  },
+  "recall": 0.6219,
+  "encode_ms": 0.02,
+  "search_ms": 0.328,
+  "search_p95_ms": 0.563,
+  "latency_ms": 0.35,
+  "scanned": 608,
+  "build_s": 90.6,
+  "search_all_s": 1.9
+ },
+ {
+  "encoder": "bow",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 128
+  },
+  "recall": 0.6301,
+  "encode_ms": 0.02,
+  "search_ms": 0.465,
+  "search_p95_ms": 0.717,
+  "latency_ms": 0.49,
+  "scanned": 1139,
+  "build_s": 90.6,
+  "search_all_s": 3.3
+ },
+ {
+  "encoder": "bow",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 256
+  },
+  "recall": 0.6412,
+  "encode_ms": 0.02,
+  "search_ms": 0.884,
+  "search_p95_ms": 1.255,
+  "latency_ms": 0.9,
+  "scanned": 2108,
+  "build_s": 90.6,
+  "search_all_s": 5.9
+ },
+ {
+  "encoder": "bow",
+  "index": "lsh",
+  "params": {
+   "bits": 14,
+   "tables": 8
+  },
+  "recall": 0.3678,
+  "encode_ms": 0.02,
+  "search_ms": 0.421,
+  "search_p95_ms": 1.616,
+  "latency_ms": 0.44,
+  "scanned": 364,
+  "build_s": 3.7,
+  "search_all_s": 9.1
+ },
+ {
+  "encoder": "bow",
+  "index": "lsh",
+  "params": {
+   "bits": 12,
+   "tables": 16
+  },
+  "recall": 0.5474,
+  "encode_ms": 0.02,
+  "search_ms": 3.046,
+  "search_p95_ms": 7.151,
+  "latency_ms": 3.07,
+  "scanned": 4594,
+  "build_s": 6.6,
+  "search_all_s": 54.4
+ },
+ {
+  "encoder": "bow",
+  "index": "lsh",
+  "params": {
+   "bits": 10,
+   "tables": 16
+  },
+  "recall": 0.6055,
+  "encode_ms": 0.02,
+  "search_ms": 8.705,
+  "search_p95_ms": 17.092,
+  "latency_ms": 8.73,
+  "scanned": 9532,
+  "build_s": 6.7,
+  "search_all_s": 155.3
+ },
+ {
+  "encoder": "rnn",
+  "index": "brute_force",
+  "params": {},
+  "recall": 0.8433,
+  "encode_ms": 0.47,
+  "search_ms": 32.02,
+  "search_p95_ms": 34.758,
+  "latency_ms": 32.49,
+  "scanned": 537931,
+  "build_s": 0.5,
+  "search_all_s": 47.2
+ },
+ {
+  "encoder": "rnn",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 1
+  },
+  "recall": 0.5617,
+  "encode_ms": 0.47,
+  "search_ms": 0.363,
+  "search_p95_ms": 0.51,
+  "latency_ms": 0.83,
+  "scanned": 508,
+  "build_s": 8.1,
+  "search_all_s": 0.6
+ },
+ {
+  "encoder": "rnn",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 4
+  },
+  "recall": 0.7421,
+  "encode_ms": 0.47,
+  "search_ms": 0.218,
+  "search_p95_ms": 0.296,
+  "latency_ms": 0.69,
+  "scanned": 2388,
+  "build_s": 8.1,
+  "search_all_s": 1.8
+ },
+ {
+  "encoder": "rnn",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 16
+  },
+  "recall": 0.8044,
+  "encode_ms": 0.47,
+  "search_ms": 0.561,
+  "search_p95_ms": 0.717,
+  "latency_ms": 1.03,
+  "scanned": 8428,
+  "build_s": 8.1,
+  "search_all_s": 6.3
+ },
+ {
+  "encoder": "rnn",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 64
+  },
+  "recall": 0.8317,
+  "encode_ms": 0.47,
+  "search_ms": 1.999,
+  "search_p95_ms": 2.614,
+  "latency_ms": 2.47,
+  "scanned": 30806,
+  "build_s": 8.1,
+  "search_all_s": 24.3
+ },
+ {
+  "encoder": "rnn",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 16
+  },
+  "recall": 0.835,
+  "encode_ms": 0.47,
+  "search_ms": 0.147,
+  "search_p95_ms": 0.454,
+  "latency_ms": 0.62,
+  "scanned": 521,
+  "build_s": 106.4,
+  "search_all_s": 0.8
+ },
+ {
+  "encoder": "rnn",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 32
+  },
+  "recall": 0.8375,
+  "encode_ms": 0.47,
+  "search_ms": 0.189,
+  "search_p95_ms": 0.248,
+  "latency_ms": 0.66,
+  "scanned": 744,
+  "build_s": 106.4,
+  "search_all_s": 1.2
+ },
+ {
+  "encoder": "rnn",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 64
+  },
+  "recall": 0.8384,
+  "encode_ms": 0.47,
+  "search_ms": 0.307,
+  "search_p95_ms": 0.43,
+  "latency_ms": 0.78,
+  "scanned": 1108,
+  "build_s": 106.4,
+  "search_all_s": 1.9
+ },
+ {
+  "encoder": "rnn",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 128
+  },
+  "recall": 0.8399,
+  "encode_ms": 0.47,
+  "search_ms": 0.501,
+  "search_p95_ms": 0.702,
+  "latency_ms": 0.97,
+  "scanned": 1923,
+  "build_s": 106.4,
+  "search_all_s": 3.4
+ },
+ {
+  "encoder": "rnn",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 256
+  },
+  "recall": 0.8413,
+  "encode_ms": 0.47,
+  "search_ms": 0.901,
+  "search_p95_ms": 1.329,
+  "latency_ms": 1.37,
+  "scanned": 3472,
+  "build_s": 106.4,
+  "search_all_s": 6.1
+ },
+ {
+  "encoder": "rnn",
+  "index": "lsh",
+  "params": {
+   "bits": 14,
+   "tables": 8
+  },
+  "recall": 0.4433,
+  "encode_ms": 0.47,
+  "search_ms": 0.321,
+  "search_p95_ms": 0.499,
+  "latency_ms": 0.79,
+  "scanned": 734,
+  "build_s": 3.0,
+  "search_all_s": 4.3
+ },
+ {
+  "encoder": "rnn",
+  "index": "lsh",
+  "params": {
+   "bits": 12,
+   "tables": 16
+  },
+  "recall": 0.671,
+  "encode_ms": 0.47,
+  "search_ms": 2.156,
+  "search_p95_ms": 3.023,
+  "latency_ms": 2.63,
+  "scanned": 3432,
+  "build_s": 5.4,
+  "search_all_s": 33.9
+ },
+ {
+  "encoder": "rnn",
+  "index": "lsh",
+  "params": {
+   "bits": 10,
+   "tables": 16
+  },
+  "recall": 0.7489,
+  "encode_ms": 0.47,
+  "search_ms": 6.411,
+  "search_p95_ms": 8.109,
+  "latency_ms": 6.88,
+  "scanned": 13645,
+  "build_s": 5.3,
+  "search_all_s": 104.5
+ },
+ {
+  "encoder": "lstm",
+  "index": "brute_force",
+  "params": {},
+  "recall": 0.8582,
+  "encode_ms": 1.32,
+  "search_ms": 33.413,
+  "search_p95_ms": 36.287,
+  "latency_ms": 34.74,
+  "scanned": 537931,
+  "build_s": 0.5,
+  "search_all_s": 46.8
+ },
+ {
+  "encoder": "lstm",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 1
+  },
+  "recall": 0.6142,
+  "encode_ms": 1.32,
+  "search_ms": 0.284,
+  "search_p95_ms": 0.432,
+  "latency_ms": 1.61,
+  "scanned": 344,
+  "build_s": 8.1,
+  "search_all_s": 0.6
+ },
+ {
+  "encoder": "lstm",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 4
+  },
+  "recall": 0.7784,
+  "encode_ms": 1.32,
+  "search_ms": 0.207,
+  "search_p95_ms": 0.278,
+  "latency_ms": 1.53,
+  "scanned": 1765,
+  "build_s": 8.1,
+  "search_all_s": 1.8
+ },
+ {
+  "encoder": "lstm",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 16
+  },
+  "recall": 0.8285,
+  "encode_ms": 1.32,
+  "search_ms": 0.572,
+  "search_p95_ms": 1.146,
+  "latency_ms": 1.9,
+  "scanned": 7331,
+  "build_s": 8.1,
+  "search_all_s": 6.4
+ },
+ {
+  "encoder": "lstm",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 64
+  },
+  "recall": 0.8482,
+  "encode_ms": 1.32,
+  "search_ms": 2.112,
+  "search_p95_ms": 3.305,
+  "latency_ms": 3.44,
+  "scanned": 30368,
+  "build_s": 8.1,
+  "search_all_s": 24.8
+ },
+ {
+  "encoder": "lstm",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 16
+  },
+  "recall": 0.8486,
+  "encode_ms": 1.32,
+  "search_ms": 0.118,
+  "search_p95_ms": 0.171,
+  "latency_ms": 1.44,
+  "scanned": 476,
+  "build_s": 95.4,
+  "search_all_s": 0.7
+ },
+ {
+  "encoder": "lstm",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 32
+  },
+  "recall": 0.8513,
+  "encode_ms": 1.32,
+  "search_ms": 0.179,
+  "search_p95_ms": 0.24,
+  "latency_ms": 1.5,
+  "scanned": 670,
+  "build_s": 95.4,
+  "search_all_s": 1.0
+ },
+ {
+  "encoder": "lstm",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 64
+  },
+  "recall": 0.8524,
+  "encode_ms": 1.32,
+  "search_ms": 0.289,
+  "search_p95_ms": 0.384,
+  "latency_ms": 1.61,
+  "scanned": 1085,
+  "build_s": 95.4,
+  "search_all_s": 1.7
+ },
+ {
+  "encoder": "lstm",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 128
+  },
+  "recall": 0.8536,
+  "encode_ms": 1.32,
+  "search_ms": 0.437,
+  "search_p95_ms": 0.613,
+  "latency_ms": 1.76,
+  "scanned": 1809,
+  "build_s": 95.4,
+  "search_all_s": 2.9
+ },
+ {
+  "encoder": "lstm",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 256
+  },
+  "recall": 0.8553,
+  "encode_ms": 1.32,
+  "search_ms": 0.785,
+  "search_p95_ms": 1.136,
+  "latency_ms": 2.11,
+  "scanned": 3163,
+  "build_s": 95.4,
+  "search_all_s": 5.2
+ },
+ {
+  "encoder": "lstm",
+  "index": "lsh",
+  "params": {
+   "bits": 14,
+   "tables": 8
+  },
+  "recall": 0.4777,
+  "encode_ms": 1.32,
+  "search_ms": 0.297,
+  "search_p95_ms": 0.537,
+  "latency_ms": 1.62,
+  "scanned": 331,
+  "build_s": 3.0,
+  "search_all_s": 3.5
+ },
+ {
+  "encoder": "lstm",
+  "index": "lsh",
+  "params": {
+   "bits": 12,
+   "tables": 16
+  },
+  "recall": 0.7119,
+  "encode_ms": 1.32,
+  "search_ms": 1.936,
+  "search_p95_ms": 2.568,
+  "latency_ms": 3.26,
+  "scanned": 2425,
+  "build_s": 5.4,
+  "search_all_s": 31.9
+ },
+ {
+  "encoder": "lstm",
+  "index": "lsh",
+  "params": {
+   "bits": 10,
+   "tables": 16
+  },
+  "recall": 0.7723,
+  "encode_ms": 1.32,
+  "search_ms": 6.476,
+  "search_p95_ms": 7.992,
+  "latency_ms": 7.8,
+  "scanned": 10006,
+  "build_s": 5.3,
+  "search_all_s": 109.9
+ },
+ {
+  "encoder": "gru",
+  "index": "brute_force",
+  "params": {},
+  "recall": 0.8568,
+  "encode_ms": 1.21,
+  "search_ms": 33.143,
+  "search_p95_ms": 36.036,
+  "latency_ms": 34.36,
+  "scanned": 537931,
+  "build_s": 0.5,
+  "search_all_s": 47.1
+ },
+ {
+  "encoder": "gru",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 1
+  },
+  "recall": 0.6026,
+  "encode_ms": 1.21,
+  "search_ms": 0.31,
+  "search_p95_ms": 0.503,
+  "latency_ms": 1.52,
+  "scanned": 453,
+  "build_s": 8.1,
+  "search_all_s": 0.6
+ },
+ {
+  "encoder": "gru",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 4
+  },
+  "recall": 0.7698,
+  "encode_ms": 1.21,
+  "search_ms": 0.226,
+  "search_p95_ms": 0.313,
+  "latency_ms": 1.44,
+  "scanned": 2057,
+  "build_s": 8.1,
+  "search_all_s": 1.8
+ },
+ {
+  "encoder": "gru",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 16
+  },
+  "recall": 0.825,
+  "encode_ms": 1.21,
+  "search_ms": 0.683,
+  "search_p95_ms": 0.85,
+  "latency_ms": 1.9,
+  "scanned": 7020,
+  "build_s": 8.1,
+  "search_all_s": 6.6
+ },
+ {
+  "encoder": "gru",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 64
+  },
+  "recall": 0.8458,
+  "encode_ms": 1.21,
+  "search_ms": 2.32,
+  "search_p95_ms": 2.965,
+  "latency_ms": 3.53,
+  "scanned": 27228,
+  "build_s": 8.1,
+  "search_all_s": 24.9
+ },
+ {
+  "encoder": "gru",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 16
+  },
+  "recall": 0.8465,
+  "encode_ms": 1.21,
+  "search_ms": 0.112,
+  "search_p95_ms": 0.148,
+  "latency_ms": 1.33,
+  "scanned": 467,
+  "build_s": 95.0,
+  "search_all_s": 0.7
+ },
+ {
+  "encoder": "gru",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 32
+  },
+  "recall": 0.8491,
+  "encode_ms": 1.21,
+  "search_ms": 0.195,
+  "search_p95_ms": 0.25,
+  "latency_ms": 1.41,
+  "scanned": 720,
+  "build_s": 95.0,
+  "search_all_s": 1.1
+ },
+ {
+  "encoder": "gru",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 64
+  },
+  "recall": 0.851,
+  "encode_ms": 1.21,
+  "search_ms": 0.288,
+  "search_p95_ms": 0.396,
+  "latency_ms": 1.5,
+  "scanned": 1068,
+  "build_s": 95.0,
+  "search_all_s": 1.8
+ },
+ {
+  "encoder": "gru",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 128
+  },
+  "recall": 0.8524,
+  "encode_ms": 1.21,
+  "search_ms": 0.432,
+  "search_p95_ms": 0.595,
+  "latency_ms": 1.65,
+  "scanned": 1812,
+  "build_s": 95.0,
+  "search_all_s": 3.0
+ },
+ {
+  "encoder": "gru",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 256
+  },
+  "recall": 0.8544,
+  "encode_ms": 1.21,
+  "search_ms": 0.883,
+  "search_p95_ms": 1.247,
+  "latency_ms": 2.1,
+  "scanned": 3076,
+  "build_s": 95.0,
+  "search_all_s": 5.4
+ },
+ {
+  "encoder": "gru",
+  "index": "lsh",
+  "params": {
+   "bits": 14,
+   "tables": 8
+  },
+  "recall": 0.4725,
+  "encode_ms": 1.21,
+  "search_ms": 0.295,
+  "search_p95_ms": 0.495,
+  "latency_ms": 1.51,
+  "scanned": 520,
+  "build_s": 3.0,
+  "search_all_s": 3.8
+ },
+ {
+  "encoder": "gru",
+  "index": "lsh",
+  "params": {
+   "bits": 12,
+   "tables": 16
+  },
+  "recall": 0.6932,
+  "encode_ms": 1.21,
+  "search_ms": 2.06,
+  "search_p95_ms": 2.69,
+  "latency_ms": 3.27,
+  "scanned": 3924,
+  "build_s": 5.4,
+  "search_all_s": 33.4
+ },
+ {
+  "encoder": "gru",
+  "index": "lsh",
+  "params": {
+   "bits": 10,
+   "tables": 16
+  },
+  "recall": 0.7682,
+  "encode_ms": 1.21,
+  "search_ms": 6.344,
+  "search_p95_ms": 8.16,
+  "latency_ms": 7.56,
+  "scanned": 12045,
+  "build_s": 5.4,
+  "search_all_s": 101.8
+ },
+ {
+  "encoder": "transformer",
+  "index": "brute_force",
+  "params": {},
+  "recall": 0.821,
+  "encode_ms": 1.41,
+  "search_ms": 33.488,
+  "search_p95_ms": 38.131,
+  "latency_ms": 34.89,
+  "scanned": 537931,
+  "build_s": 0.4,
+  "search_all_s": 47.3
+ },
+ {
+  "encoder": "transformer",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 1
+  },
+  "recall": 0.5874,
+  "encode_ms": 1.41,
+  "search_ms": 0.112,
+  "search_p95_ms": 0.321,
+  "latency_ms": 1.52,
+  "scanned": 594,
+  "build_s": 8.1,
+  "search_all_s": 0.6
+ },
+ {
+  "encoder": "transformer",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 4
+  },
+  "recall": 0.7404,
+  "encode_ms": 1.41,
+  "search_ms": 0.206,
+  "search_p95_ms": 0.255,
+  "latency_ms": 1.61,
+  "scanned": 2000,
+  "build_s": 8.1,
+  "search_all_s": 1.7
+ },
+ {
+  "encoder": "transformer",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 16
+  },
+  "recall": 0.798,
+  "encode_ms": 1.41,
+  "search_ms": 0.567,
+  "search_p95_ms": 0.687,
+  "latency_ms": 1.97,
+  "scanned": 9156,
+  "build_s": 8.1,
+  "search_all_s": 6.2
+ },
+ {
+  "encoder": "transformer",
+  "index": "faiss_ivf",
+  "params": {
+   "nlist": 1024,
+   "nprobe": 64
+  },
+  "recall": 0.814,
+  "encode_ms": 1.41,
+  "search_ms": 2.002,
+  "search_p95_ms": 2.318,
+  "latency_ms": 3.41,
+  "scanned": 33396,
+  "build_s": 8.1,
+  "search_all_s": 23.8
+ },
+ {
+  "encoder": "transformer",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 16
+  },
+  "recall": 0.816,
+  "encode_ms": 1.41,
+  "search_ms": 0.137,
+  "search_p95_ms": 0.415,
+  "latency_ms": 1.54,
+  "scanned": 424,
+  "build_s": 100.1,
+  "search_all_s": 0.7
+ },
+ {
+  "encoder": "transformer",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 32
+  },
+  "recall": 0.8174,
+  "encode_ms": 1.41,
+  "search_ms": 0.192,
+  "search_p95_ms": 0.265,
+  "latency_ms": 1.6,
+  "scanned": 681,
+  "build_s": 100.1,
+  "search_all_s": 1.1
+ },
+ {
+  "encoder": "transformer",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 64
+  },
+  "recall": 0.8178,
+  "encode_ms": 1.41,
+  "search_ms": 0.264,
+  "search_p95_ms": 0.382,
+  "latency_ms": 1.67,
+  "scanned": 1117,
+  "build_s": 100.1,
+  "search_all_s": 1.8
+ },
+ {
+  "encoder": "transformer",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 128
+  },
+  "recall": 0.8184,
+  "encode_ms": 1.41,
+  "search_ms": 0.465,
+  "search_p95_ms": 0.736,
+  "latency_ms": 1.87,
+  "scanned": 1890,
+  "build_s": 100.1,
+  "search_all_s": 3.1
+ },
+ {
+  "encoder": "transformer",
+  "index": "hnsw",
+  "params": {
+   "ef_search": 256
+  },
+  "recall": 0.8196,
+  "encode_ms": 1.41,
+  "search_ms": 0.844,
+  "search_p95_ms": 1.271,
+  "latency_ms": 2.25,
+  "scanned": 3528,
+  "build_s": 100.1,
+  "search_all_s": 5.5
+ },
+ {
+  "encoder": "transformer",
+  "index": "lsh",
+  "params": {
+   "bits": 14,
+   "tables": 8
+  },
+  "recall": 0.5266,
+  "encode_ms": 1.41,
+  "search_ms": 0.351,
+  "search_p95_ms": 0.637,
+  "latency_ms": 1.76,
+  "scanned": 434,
+  "build_s": 3.0,
+  "search_all_s": 4.9
+ },
+ {
+  "encoder": "transformer",
+  "index": "lsh",
+  "params": {
+   "bits": 12,
+   "tables": 16
+  },
+  "recall": 0.717,
+  "encode_ms": 1.41,
+  "search_ms": 2.439,
+  "search_p95_ms": 3.43,
+  "latency_ms": 3.85,
+  "scanned": 3357,
+  "build_s": 5.4,
+  "search_all_s": 38.8
+ },
+ {
+  "encoder": "transformer",
+  "index": "lsh",
+  "params": {
+   "bits": 10,
+   "tables": 16
+  },
+  "recall": 0.7669,
+  "encode_ms": 1.41,
+  "search_ms": 6.706,
+  "search_p95_ms": 8.768,
+  "latency_ms": 8.11,
+  "scanned": 10914,
+  "build_s": 5.4,
+  "search_all_s": 111.1
+ }
+]
