@@ -16,15 +16,15 @@ import time
 
 import numpy as np
 import torch
-import yaml
 
 from distances import NAMES
+from config import load_config
 from embeddings import load_embeddings
 from encoders import bow, encode_texts
 from evaluate import load_eval_set, recall_at_k
 from indexes import INDEXES, make_index
 from models import POOLINGS, build_model
-from paths import CONFIG, RESULTS, VECTORS
+from paths import RESULTS, VECTORS
 from train import DEVICE, checkpoint_path
 
 N_LATENCY = 200  # single queries timed for the latency numbers
@@ -83,6 +83,7 @@ def corpus_vectors(cfg, encode, texts):
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # questions hold symbols cp1252 can't print
     parser = argparse.ArgumentParser()
+    parser.add_argument("--config", help="variant file over base.yaml, e.g. configs/variants/encoder_gru.yaml")
     parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
     parser.add_argument("--pooling", choices=POOLINGS, help="override pooling.name from the config")
     parser.add_argument("--distance", choices=NAMES, help="override distance.name from the config")
@@ -92,8 +93,7 @@ def main():
     args = parser.parse_args()
     split = args.split
 
-    with open(CONFIG) as f:
-        cfg = yaml.safe_load(f)
+    cfg = load_config(args.config)  # base.yaml, plus one variant file if given
     if args.encoder:
         cfg["encoder"]["name"] = args.encoder
     if args.pooling:

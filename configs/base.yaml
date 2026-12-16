@@ -35,7 +35,7 @@ eval:
 
 # ---------- SWAPPABLE parts: change one line at a time ------------
 encoder:
-  name: bow              # bow | rnn | lstm | gru | transformer
+  name: lstm             # bow | rnn | lstm | gru | transformer (reference: lstm)
   dim: 256               # vector size for trained encoders (spec: d = 256)
   freeze_embeddings: true  # glove rows stay fixed; false = fine-tune them too
 

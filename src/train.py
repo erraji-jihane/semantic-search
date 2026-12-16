@@ -25,12 +25,12 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
-import yaml
 
+from config import load_config
 from embeddings import load_embeddings
 from encoders import encode_texts
 from models import POOLINGS, build_model
-from paths import CHECKPOINTS, CONFIG, SPLIT_TSV
+from paths import CHECKPOINTS, SPLIT_TSV
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")  # gpu if there is one
 
@@ -154,6 +154,7 @@ def train(cfg, max_batches=None):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--config", help="variant file over base.yaml, e.g. configs/variants/encoder_gru.yaml")
     parser.add_argument("--encoder", help="override encoder.name from the config, e.g. rnn")
     parser.add_argument("--pooling", choices=POOLINGS, help="override pooling.name from the config")
     parser.add_argument("--seed", type=int, help="override seed: initial weights + batch order")
@@ -168,8 +169,7 @@ def main():
     assert math.isclose(bad.item(), -math.log(1 / (math.e ** 4 + 2)), rel_tol=1e-5)
     print(f"hand check loss: right pairs {good.item():.4f}, wrong pairs {bad.item():.4f}: OK\n")
 
-    with open(CONFIG) as f:
-        cfg = yaml.safe_load(f)
+    cfg = load_config(args.config)  # base.yaml, plus one variant file if given
     if args.encoder:
         cfg["encoder"]["name"] = args.encoder
     if args.pooling:
