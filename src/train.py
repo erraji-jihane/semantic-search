@@ -49,7 +49,7 @@ def in_batch_loss(vec_a, vec_b, temperature):
     """symmetric in-batch negatives: [n, d] x [n, d] -> scalar loss."""
     a, b = F.normalize(vec_a, dim=1), F.normalize(vec_b, dim=1)
     logits = a @ b.T / temperature  # [n, n]: cosine of every a vs every b
-    target = torch.arange(len(a))  # pair i's partner sits on the diagonal
+    target = torch.arange(len(a), device=a.device)  # pair i's partner sits on the diagonal
     return (F.cross_entropy(logits, target) + F.cross_entropy(logits.T, target)) / 2
 
 
