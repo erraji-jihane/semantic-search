@@ -43,7 +43,8 @@ Index:            brute_force | lsh | faiss_ivf | hnsw
 ## Layout
 
 ```
-configs/base.yaml        default setup every variant starts from
+configs/base.yaml        reference setup: lstm + mean + cosine + brute force
+configs/variants/        one file per variant, only the line that changes
 src/download_data.py     step 1   download the Quora TSV
 src/explore_data.py      step 2   counts and lengths
 src/clean_data.py        step 3   whitespace, empty questions
@@ -59,9 +60,13 @@ src/run_eval.py          step 10  one variant end to end -> recall + latency
 src/models.py            steps 11-14  rnn | lstm | gru | transformer + pooling
 src/train.py             step 11  training loop
 src/summarize.py         step 16  results/runs.jsonl -> results/RESULTS.md
+src/stress.py            step 17  shuffle, length buckets, distances, swap, scaling, curves
+src/demo.py              step 18  live demo: one query, top 5 from two encoders
+src/plots.py             step 19  report figures -> results/plots/
+report/                  REPORT.md (source), REPORT.pdf, build_pdf.py
 scripts/run_all.sh       every final run in one queue
 data/ cache/ checkpoints/ logs/   generated, not committed
-results/                 runs.jsonl (every run) and RESULTS.md (tables)
+results/                 runs.jsonl (every run), RESULTS.md (Table 1), stress/ (json), plots/ (png)
 ```
 
 ## Reproduce
@@ -69,11 +74,19 @@ results/                 runs.jsonl (every run) and RESULTS.md (tables)
 ```
 python src/download_data.py && python src/clean_data.py && python src/split_data.py
 python src/download_glove.py
-python src/train.py --encoder lstm --pooling mean --seed 0     # one model
-python src/run_eval.py --encoder lstm --index hnsw --split val   # one variant
-bash scripts/run_all.sh                                          # everything
-python src/summarize.py                                          # tables
+python src/train.py --config configs/variants/encoder_gru.yaml --seed 1   # one model
+python src/run_eval.py --config configs/variants/index_hnsw.yaml --split test   # one variant
+bash scripts/run_all.sh                    # every Table 1 run (trains missing seeds first)
+python src/summarize.py                    # Table 1 -> results/RESULTS.md
+python src/stress.py shuffle distances swap scaling curves   # Table 2 + data for the figures
+python src/plots.py                        # Figures 1-3 -> results/plots/
+python report/build_pdf.py                 # report/REPORT.pdf
+python src/demo.py "How can I learn Python fast?" --encoders lstm bow   # live demo
 ```
+
+**Live swap.** Any part changes with one config line: edit `configs/base.yaml`, or pass one
+variant file, e.g. `--config configs/variants/distance_dot.yaml`. Command-line flags
+(`--encoder`, `--pooling`, `--distance`, `--index`, `--seed`) override the same keys.
 
 Each `src/*.py` with a `main` runs its own hand-computed checks.
 
@@ -87,3 +100,5 @@ Each `src/*.py` with a `main` runs its own hand-computed checks.
 - [x] indexes: brute force, lsh (own code), faiss ivf, faiss hnsw
 - [x] final runs: 3 seeds on test (`scripts/run_all.sh`)
 - [x] results tables (`results/RESULTS.md`)
+- [x] stress tests, figures, live demo, one config file per variant
+- [x] report (`report/REPORT.pdf`, at most 4 pages)
