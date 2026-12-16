@@ -47,10 +47,12 @@ class BruteForce:
 class LSH:
     """random-hyperplane lsh: `tables` hash tables, each code = signs vs `bits` random planes.
     candidates = every corpus row sharing the query's code in at least one table,
-    then reranked with the exact distance."""
+    then reranked with the exact distance. center: planes go through the corpus
+    mean, not the origin (word averages all point roughly the same way, so planes
+    through the origin put almost every row on the same side)."""
 
-    def __init__(self, distance, bits=16, tables=8, seed=0):
-        self.distance, self.bits, self.tables, self.seed = distance, bits, tables, seed
+    def __init__(self, distance, bits=16, tables=8, seed=0, center=True):
+        self.distance, self.bits, self.tables, self.seed, self.center = distance, bits, tables, seed, center
 
     @staticmethod
     def codes(x, planes):
@@ -65,16 +67,17 @@ class LSH:
             rng = np.random.default_rng(self.seed)
             planes = rng.standard_normal((self.tables, vectors.shape[1], self.bits)).astype(vectors.dtype)
         self.planes = planes
+        self.mean = vectors.mean(axis=0) if self.center else np.zeros(vectors.shape[1], vectors.dtype)
         self.buckets = []  # per table: (sorted codes, row ids in that order); a bucket = one run of equal codes
         for p in planes:
-            c = self.codes(vectors, p)
+            c = self.codes(vectors - self.mean, p)
             order = np.argsort(c, kind="stable")
             self.buckets.append((c[order], order))
 
     def search(self, queries, k):
         """[nq, dim] -> [nq, k] qids, best first; -1 pads when fewer than k candidates."""
         out = np.full((len(queries), k), -1, dtype=self.qids.dtype)
-        qcodes = np.stack([self.codes(queries, p) for p in self.planes])  # [tables, nq]
+        qcodes = np.stack([self.codes(queries - self.mean, p) for p in self.planes])  # [tables, nq]
         matrix, extra = self.prepared
         scanned = 0
         for i in range(len(queries)):
@@ -194,7 +197,7 @@ def main():
     # hand check lsh: 1 table, 2 planes = the two axes, so code = (x > 0) + 2 * (y > 0)
     #   qid 20 [1, 1] -> 3   qid 21 [2, 1] -> 3   qid 22 [-1, 1] -> 2   qid 23 [-1, -1] -> 0
     #   query [1, 2] -> 3: candidates only 20 and 21; cos 0.949 vs 0.800; 22 never scored
-    lsh = make_index("lsh", "cosine", {"bits": 2, "tables": 1})
+    lsh = make_index("lsh", "cosine", {"bits": 2, "tables": 1, "center": False})
     lsh.build(np.array([[1.0, 1.0], [2.0, 1.0], [-1.0, 1.0], [-1.0, -1.0]]), [20, 21, 22, 23],
               planes=np.eye(2)[None])
     top = lsh.search(np.array([[1.0, 2.0]]), k=3)
