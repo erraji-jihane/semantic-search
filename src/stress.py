@@ -75,6 +75,21 @@ class Setup:
         return out
 
 
+class Exact:
+    """exact cosine top-k with faiss IndexFlatIP on unit vectors: same result as our
+    BruteForce, faster for 15k queries. latency numbers still use BruteForce."""
+
+    def __init__(self, vectors, qids):
+        import faiss
+        self.index = faiss.IndexFlatIP(vectors.shape[1])
+        self.index.add(normalize(vectors).astype(np.float32))
+        self.qids = np.asarray(qids)
+
+    def search(self, queries, k):
+        _, ids = self.index.search(normalize(np.asarray(queries, dtype=np.float32)), k)
+        return np.where(ids >= 0, self.qids[np.maximum(ids, 0)], -1)
+
+
 def save(name, obj):
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"{name}.json").write_text(json.dumps(obj, indent=1))
@@ -96,8 +111,7 @@ def exp_shuffle(s):
     for enc, pooling in ENCODERS:
         t0 = time.perf_counter()
         x, encode = s.model(enc, pooling)
-        index = make_index("brute_force", "cosine")
-        index.build(x, s.qids)
+        index = Exact(x, s.qids)
         normal = s.per_query(index.search(x[s.qrows], K + 1))
         shuf = s.per_query(index.search(encode(shuffled), K + 1))
         name = enc if pooling == "mean" else f"{enc}_{pooling}"
@@ -153,8 +167,7 @@ def exp_swap(s):
     """transformer index, gru queries: raw, then rotated with orthogonal procrustes."""
     xt, _ = s.model("transformer", "mean")
     xg, _ = s.model("gru", "mean")
-    index = make_index("brute_force", "cosine")
-    index.build(xt, s.qids)
+    index = Exact(xt, s.qids)
     out = {"transformer_queries": round(s.per_query(index.search(xt[s.qrows], K + 1)).mean(), 4),
            "gru_queries": round(s.per_query(index.search(xg[s.qrows], K + 1)).mean(), 4)}
     # rotation fitted on train questions only: w = argmin ||g w - t||, w orthogonal
@@ -252,7 +265,8 @@ def exp_curves(s):
             if name == "hnsw":
                 index.ef_search = full["ef_search"]
             t0 = time.perf_counter()
-            recall = s.per_query(index.search(qv, K + 1)).mean()
+            bulk = Exact(x, s.qids) if name == "brute_force" else index  # same top-k, faster
+            recall = s.per_query(bulk.search(qv, K + 1)).mean()
             search_all = time.perf_counter() - t0
             search_ms, search_p95 = latency_ms(lambda i: index.search(qv[i:i + 1], K + 1), lat_rows)
             row = {"encoder": enc, "index": name, "params": params, "recall": round(float(recall), 4),
