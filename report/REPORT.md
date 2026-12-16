@@ -63,7 +63,9 @@ latency. The reference is LSTM + mean + cosine + brute force; each block changes
 
 The seed spread is small (≤ 0.003 for every cosine variant), so gaps larger than about 0.01
 are real. LSTM and GRU are tied (gap 0.0008); both beat the RNN (−0.016) and the Transformer
-(−0.035), and every trained encoder beats bow by ≥ 0.15.
+(−0.035), and every trained encoder beats bow by ≥ 0.15. Max pooling beats mean with brute force in all
+3 seeds (by 0.0003–0.0067); with HNSW it is ahead by only 0.0018 on average, less than one
+standard deviation, and behind on seed 0, so with HNSW the two poolings are tied.
 
 <img src="../results/plots/recall_vs_latency.png" class="fig">
 <p class="cap"><b>Figure 1.</b> Recall@10 vs latency, one curve per encoder × index; each point is one
