@@ -1,7 +1,7 @@
 # Semantic Search over Quora Questions: Comparing Encoders, Pooling, Distances and Indexes
 
 <p class="sub">CSC 3310 Artificial Neural Networks · Final examination, project 1 · detailed report<br>
-<b>Jihane Erraji</b> (146126) · <b>Fatima Zahrae El Bchiker</b> (155574) · <b>Wissal Souilah</b> (156645)<br>
+<b>Jihane Erraji</b> · <b>Fatima Zahrae El Bchiker</b> · <b>Wissal Souilah</b><br>
 code: <a href="https://github.com/erraji-jihane/semantic-search">https://github.com/erraji-jihane/semantic-search</a> · the 4-page report is <code>report/latex/report.pdf</code></p>
 
 ## Abstract
